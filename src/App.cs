@@ -11,14 +11,14 @@ using System.Windows.Shapes;
 using Screen = System.Windows.Forms.Screen;
 
 [assembly: AssemblyTitle("航线尺 · JumpLine")]
-[assembly: AssemblyDescription("自动识别地图网格和航向的 800 m 跳点计算工具")]
+[assembly: AssemblyDescription("自动识别地图网格和航向的跳点计算工具")]
 [assembly: AssemblyProduct("JumpLine")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace JumpLine
 {
-    internal sealed class MainPanel
+    internal sealed partial class MainPanel
     {
         internal readonly Window Home;
         internal readonly Chart Practice;
@@ -32,7 +32,9 @@ namespace JumpLine
         internal T Get<T>(string name) where T : FrameworkElement { return (T)Home.FindName(name); }
         private TextBlock Text(string name) { return Get<TextBlock>(name); }
         private RadioButton Option(string name) { return Get<RadioButton>(name); }
-        internal MainPanel()
+        internal MainPanel() : this(System.IO.Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData),"JumpLine","keys.cfg")) {}
+        internal MainPanel(string settingsFile)
         {
             using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
                 Home = (Window)XamlReader.Load(s);
@@ -54,9 +56,7 @@ namespace JumpLine
             Get<Button>("Try").Click+=delegate { ShowPage("Demo"); };
             Get<Button>("EndDemo").Click+=delegate { ShowPage("Details"); };
             Get<Button>("Start").Click += delegate { Enter(); };
-            foreach (string s in new [] { "Plain", "Control" })
-                Option(s).Checked += delegate { OptionsChanged(); };
-            OptionsChanged();
+            SetupEditor(settingsFile);
             Home.SourceInitialized += delegate
             {
                 IntPtr hwnd = new WindowInteropHelper(Home).Handle;
@@ -86,27 +86,20 @@ namespace JumpLine
             Get<Ellipse>("Dot").Fill=color;
             Text("ResultTitle").Foreground=color;
             Text("ResultTitle").Text=r.Caption+"   "+r.JumpText;
-            Text("Nearest").Text=r.ReachesCircle ? "航线最近距离   "+Result.Meters(r.MinMeters) : "未进入 800 m 范围";
+            Text("Nearest").Text=r.ReachesCircle ? "航线最近距离   "+r.Meters(r.MinMeters) : "未进入 "+r.Radius+" m 范围";
         }
         internal void ShowPage(string name)
         {
-            foreach(string page in new[]{"Shortcuts","Details","Demo"})
+            foreach(string page in new[]{"Shortcuts","Details","Demo","Editor"})
                 Get<Grid>(page).Visibility=page==name ? Visibility.Visible : Visibility.Collapsed;
             Get<Button>("Start").IsDefault=name=="Shortcuts";
-        }
-        private void OptionsChanged()
-        {
-            string prefix=Option("Control").IsChecked==true ? "Ctrl+" : "";
-            foreach(int id in Hotkey.All) Text("Key"+id).Text=Hotkey.Label(id,prefix);
-            Text("Status").Text=initial.Replace("F9",Hotkey.Label(Hotkey.Toggle,prefix));
         }
         private void Enter()
         {
             if (Active) return;
-            Keys.Ctrl=Option("Control").IsChecked==true;
+            Keys.Bindings=currentKeys;
             string problem=Keys.Claim();
             if (problem!=null) { Conflict(problem); return; }
-            Layer.Canvas.Prefix=Keys.Prefix;
             System.Drawing.Point p;
             Native.GetCursorPos(out p);
             Layer.SetMonitor(Screen.FromPoint(p).Bounds);
@@ -128,7 +121,7 @@ namespace JumpLine
             if (Active) Pause();
             Home.WindowState=WindowState.Normal;
             Home.Activate();
-            MessageBox.Show(Home,key+" 已被占用。请先退出旧版航线尺，或在「更多」中切换组合键。","无法开启悬浮",MessageBoxButton.OK,MessageBoxImage.Information);
+            MessageBox.Show(Home,key+" 已被占用。请先退出旧版航线尺，或在「键位设置」中修改快捷键。","无法开启悬浮",MessageBoxButton.OK,MessageBoxImage.Information);
         }
         internal IntPtr Receive(IntPtr hwnd,int msg,IntPtr wp,IntPtr lp,ref bool handled)
         {

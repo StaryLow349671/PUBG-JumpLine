@@ -10,6 +10,6 @@ try {
     if (Test-Path -LiteralPath 'JumpLine.ico') { $opts += '/win32icon:JumpLine.ico' }
     if ($Checks) { $opts += @('/target:exe','/main:JumpLine.Checks','/out:Checks.exe','Checks.cs') }
     else { $opts += @('/target:winexe','/out:JumpLine.exe') }
-    & "$fx\csc.exe" @opts /resource:Rooms.csv,Rooms.csv /resource:Terrain.bin,Terrain.bin Flight.cs Chart.cs Overlay.cs App.cs GridReader.cs MapScan.cs RouteReader.cs Capture.cs Landmarks.cs RoomMode.cs MapWatch.cs
+    & "$fx\csc.exe" @opts /resource:Rooms.csv,Rooms.csv /resource:Terrain.bin,Terrain.bin /resource:SmallMaps.bin,SmallMaps.bin Bindings.cs Flight.cs Chart.cs Overlay.cs KeyEditor.cs App.cs GridReader.cs MapScan.cs RouteReader.cs Capture.cs Landmarks.cs RoomMode.cs MapWatch.cs
     if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
 } finally { Pop-Location }

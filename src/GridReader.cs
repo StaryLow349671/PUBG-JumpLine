@@ -109,7 +109,7 @@ namespace JumpLine
             }
             return Pitch(x,y,-1);
         }
-        // On a 3 km map at maximum zoom there may be just one vertical and
+        // On a small map at maximum zoom there may be just one vertical and
         // two horizontal minor lines, or vice versa. Use the common pitch.
         private IEnumerable<Fit> SparseGrid()
         {
@@ -129,6 +129,70 @@ namespace JumpLine
                 }
             }
         }
+        // On Karakin the single interior black line on either axis is the map
+        // centre. White lines can skip that centre, doubling the apparent pitch.
+        List<Peak> MinorLines(double[] profile,bool horizontal)
+        {
+            var boosted=new double[size];
+            for(int i=0;i<size;i++) boosted[i]=profile[i]*2;
+            var lines=Ridges(boosted,-1);
+            if(horizontal) lines.RemoveAll(delegate(Peak p) {
+                double y=p.X*1080/size;
+                return Math.Abs(y-59)<4 || Math.Abs(y-603)<4 ||
+                       Math.Abs(y-1009)<4 || Math.Abs(y-1052)<4;
+            });
+            return lines;
+        }
+        private IEnumerable<Fit> TwoCellGrid()
+        {
+            var a=MinorLines(verticalProfile,false);
+            var b=MinorLines(horizontalProfile,true);
+            var x=Ridges(verticalProfile,1).Find(p=>p.Strength>=12);
+            var y=Ridges(horizontalProfile,1).Find(p=>p.Strength>=12);
+            if(x.Strength>0 && y.Strength>0)
+            {
+                // Recover the minor pitch by voting on distances to both axes.
+                var gaps=new List<double>();
+                foreach(var p in a) gaps.Add(Math.Abs(p.X-x.X));
+                foreach(var p in b) gaps.Add(Math.Abs(p.X-y.X));
+                double pitch=0;
+                int bestHits=2;
+                foreach(double gap in gaps)
+                for(int n=1;n<=9;n++)
+                {
+                    double d=gap/n;
+                    if(d<size*.05 || d>size*.41) continue;
+                    double sum=0,weight=0;
+                    int hits=0;
+                    foreach(double g in gaps)
+                    {
+                        double k=Math.Round(g/d);
+                        if(k<1 || k>9 || Math.Abs(g-d*k)>size*.002) continue;
+                        hits++; sum+=g*k; weight+=k*k;
+                    }
+                    if(hits>bestHits) { bestHits=hits; pitch=sum/weight; }
+                }
+                if(pitch>0) yield return new Fit{Slope=pitch,OriginX=x.X,OriginY=y.X};
+            }
+            // Two white lines in one direction suffice at high zoom. If just
+            // one survives on both axes, also test the 16x zoom limit.
+            if(x.Strength>0) a.Insert(0,x);
+            if(y.Strength>0) b.Insert(0,y);
+            if(a.Count==0 || b.Count==0) yield break;
+            for(int k=0;k<2;k++)
+            {
+                var along=k==0 ? a : b;
+                for(int i=1;i<Math.Min(4,along.Count);i++)
+                {
+                    double d=Math.Abs(along[0].X-along[i].X);
+                    if(d<size*.16 || d>size*.81 || along[i].Strength<7) continue;
+                    yield return new Fit {Slope=d,OriginX=a[0].X,OriginY=b[0].X};
+                }
+            }
+            if(a[0].Strength>=10 && b[0].Strength>=10)
+                yield return new Fit {Slope=size*.8,OriginX=a[0].X,OriginY=b[0].X};
+        }
+
         void Grid()
         {
             lattice=null; output.Kilometre=0; output.FromWhite=false;

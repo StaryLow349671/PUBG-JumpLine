@@ -6,22 +6,23 @@ namespace JumpLine
 {
     internal sealed class Result
     {
-        internal const double Radius = 800.0;
+        internal const int DefaultRadius = 800;
+        internal int Radius;
         internal Point Closest, Jump;
         internal double MinMeters, RadiusPixels;
         internal bool ReachesCircle;
         internal bool Tangent { get { return Math.Abs(MinMeters - Radius) < 1e-7; } }
         internal string Caption { get { return !ReachesCircle ? "最近点" : Tangent ? "相切跳点" : "首次到达"; } }
-        internal string JumpText { get { return ReachesCircle ? "800 m" : Meters(MinMeters); } }
-        internal static string Meters(double value)
+        internal string JumpText { get { return ReachesCircle ? Radius+" m" : Meters(MinMeters); } }
+        internal string Meters(double value)
         {
-            if (value > Radius + 1e-7 && value < Radius + .5) return "> 800 m";
-            if (value < Radius - 1e-7 && value >= Radius - .5) return "< 800 m";
+            if (value > Radius + 1e-7 && value < Radius + .5) return "> "+Radius+" m";
+            if (value < Radius - 1e-7 && value >= Radius - .5) return "< "+Radius+" m";
             return Math.Round(value, MidpointRounding.AwayFromZero).ToString("0") + " m";
         }
 
         // A and B specify an oriented line. They are not limits of the flight.
-        internal static Result Compute(Point a, Point b, Point target, double pixelsPerMeter)
+        internal static Result Compute(Point a, Point b, Point target, double pixelsPerMeter, int radius=DefaultRadius)
         {
             Vector u = b - a;
             if (u.Length < 1e-6 || !(pixelsPerMeter > 0) || double.IsInfinity(pixelsPerMeter))
@@ -29,11 +30,11 @@ namespace JumpLine
             u.Normalize();
             Point closest = a + u * Vector.Multiply(target - a, u);
             double d = (target - closest).Length / pixelsPerMeter;
-            bool hit = d <= Radius + 1e-7;
-            double back = hit ? Math.Sqrt(Math.Max(0, (Radius - d) * (Radius + d))) : 0;
-            if (Math.Abs(d - Radius) < 1e-7) back = 0;
+            bool hit = d <= radius + 1e-7;
+            double back = hit ? Math.Sqrt(Math.Max(0, (radius - d) * (radius + d))) : 0;
+            if (Math.Abs(d - radius) < 1e-7) back = 0;
             return new Result { Closest = closest, MinMeters = d, ReachesCircle = hit,
-                RadiusPixels = Radius * pixelsPerMeter, Jump = closest - u * (back * pixelsPerMeter) };
+                Radius = radius, RadiusPixels = radius * pixelsPerMeter, Jump = closest - u * (back * pixelsPerMeter) };
         }
     }
 
@@ -165,12 +166,13 @@ namespace JumpLine
             return true;
         }
         internal bool Calibrated { get { return Scale>0; } }
+        internal int JumpRadius { get { return View!=null && View.Map.Id=="karakin" ? 600 : Result.DefaultRadius; } }
         internal Result Answer
         {
             get
             {
                 return !Pending && !Reacquiring && Calibrated && A.HasValue && B.HasValue && Target.HasValue
-                    ? Result.Compute(A.Value,B.Value,Target.Value,Scale) : null;
+                    ? Result.Compute(A.Value,B.Value,Target.Value,Scale,JumpRadius) : null;
             }
         }
         internal void Reset()

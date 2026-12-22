@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Windows;
 
@@ -15,6 +16,7 @@ namespace JumpLine
         internal byte[] Descriptors;
         private static readonly Lazy<RoomMap[]> Maps=new Lazy<RoomMap[]>(Load);
         internal static RoomMap[] All { get { return Maps.Value; } }
+        internal static readonly int[] Spans=All.Select(m=>m.Cells).Distinct().ToArray();
         private static RoomMap[] Load()
         {
             Assembly asm=Assembly.GetExecutingAssembly();
@@ -37,6 +39,18 @@ namespace JumpLine
                         all.Add(current);
                     }
                     current.Rooms.Add(new Point(double.Parse(c[2],CultureInfo.InvariantCulture),double.Parse(c[3],CultureInfo.InvariantCulture)));
+                }
+            }
+            // Tracking also covers maps without any room locations.
+            using(var data=new BinaryReader(asm.GetManifestResourceStream("SmallMaps.bin")))
+            {
+                foreach(var map in new[]{new RoomMap { Id="sanhok",Cells=4 },
+                                         new RoomMap { Id="karakin",Cells=2 }})
+                {
+                    if(data.ReadString()!=map.Id) throw new InvalidDataException("SmallMaps.bin");
+                    map.Descriptors=data.ReadBytes(Terrain.N*Terrain.N);
+                    if(map.Descriptors.Length!=Terrain.N*Terrain.N) throw new EndOfStreamException();
+                    all.Add(map);
                 }
             }
             return all.ToArray();
@@ -196,13 +210,13 @@ namespace JumpLine
             RoomMap[] candidates=last==null ? RoomMap.All : new[]{last.Map};
             var full=new Terrain.Probe(field,size,28);
             foreach(RoomMap m in candidates) Try(best,m,full,0,0,size);
-            int[] spans=last==null ? new[]{8,3} : new[]{last.Map.Cells};
+            int[] spans=last==null ? RoomMap.Spans : new[]{last.Map.Cells};
             if(lattice!=null && best.Score<.50)
                 foreach(int cells in spans) Align(best,candidates,cells,lattice,output.Kilometre*cells);
             if(!Verified(best,best.Side>size*5 ? .51 : lattice==null ? .55 : .395))
             {
                 bool visible=MapPanelVisible();
-                bool small=last==null || last.Map.Cells==3;
+                bool small=last==null || last.Map.Cells<=4;
                 if(!visible && (last==null || !small)) return null;
                 best=new Placement();
                 if(visible)
@@ -215,8 +229,17 @@ namespace JumpLine
                 {
                     if(!small) return null;
                     best=new Placement();
-                    foreach(Fit grid in SparseGrid()) Align(best,candidates,3,grid,grid.Slope*30);
-                    if(!Verified(best,.78)) return null;
+                    foreach(Fit grid in SparseGrid())
+                    foreach(int cells in spans)
+                        if(cells==3 || cells==4) Align(best,candidates,cells,grid,grid.Slope*10*cells);
+                    if(!Verified(best,.78))
+                    {
+                        if(!visible || !spans.Contains(2)) return null;
+                        best=new Placement();
+                        foreach(Fit grid in TwoCellGrid())
+                            Align(best,candidates,2,grid,grid.Slope*20);
+                        if(!Verified(best,.65)) return null;
+                    }
                 }
                 output.FromWhite=true;
                 output.Kilometre=best.Side/best.Map.Cells;

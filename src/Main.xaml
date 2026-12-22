@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="航线尺   ·   JumpLine 1.1" Width="440" Height="458"
+        Title="航线尺   ·   JumpLine 1.2" Width="440" Height="458"
         WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize"
         Background="#F1F5FA" Foreground="#192332" FontSize="14"
         FontFamily="Microsoft YaHei UI" TextOptions.TextFormattingMode="Ideal"
@@ -94,6 +94,7 @@
           </Border>
           <TextBlock Text="航线尺" FontSize="23" FontWeight="Bold" VerticalAlignment="Center" Margin="12,0,0,1"/>
         </StackPanel>
+        <Button x:Name="EditKeys" HorizontalAlignment="Right" Margin="0,0,73,0" VerticalAlignment="Center" Padding="10,6" Foreground="#155991" Background="Transparent" Content="键位设置"/>
         <Button x:Name="More" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="11,6" Foreground="#155991" Background="Transparent" Content="更多  ›"/>
         <Border Style="{StaticResource Panel}" Grid.Row="2">
           <Grid>
@@ -134,11 +135,13 @@
         <TextBlock Text="更多" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         <Button x:Name="Try" Content="试算地图  ›" HorizontalAlignment="Right" Padding="8,4" Foreground="#005FB8" Background="Transparent"/>
         <Grid Grid.Row="1">
-          <TextBlock Text="快捷键方案" VerticalAlignment="Center" Margin="6,0,0,0" FontWeight="DemiBold"/>
-          <Border Background="#E1EAF3" HorizontalAlignment="Right" Padding="3" CornerRadius="8" VerticalAlignment="Center">
+          <TextBlock Text="键位方案" VerticalAlignment="Center" Margin="6,0,0,0" FontWeight="DemiBold"/>
+          <Button x:Name="EditMore" Content="改键" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="9,6" Background="White" Foreground="#005FB8"/>
+          <Border Background="#E1EAF3" Margin="0,0,56,0" HorizontalAlignment="Right" Padding="3" CornerRadius="8" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal">
-              <RadioButton GroupName="Keys" x:Name="Plain" Width="80" Content="F 键" IsChecked="True"/>
-              <RadioButton GroupName="Keys" x:Name="Control" Width="100" Content="Ctrl + F 键"/>
+              <RadioButton GroupName="Keys" x:Name="Plain" Width="60" Content="F 键" IsChecked="True"/>
+              <RadioButton GroupName="Keys" x:Name="Control" Width="94" Content="Ctrl + F 键"/>
+              <RadioButton GroupName="Keys" x:Name="Custom" Width="74" Content="自定义"/>
             </StackPanel>
           </Border>
         </Grid>
@@ -154,6 +157,22 @@
           </UniformGrid>
         </Border>
         <TextBlock Grid.Row="3" VerticalAlignment="Center" FontSize="12" LineHeight="20" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="5,0">跟随时连续读取地图，画面仅在本机处理，不保存。<LineBreak/>未经 PUBG 官方授权，建议先用截图试算。</TextBlock>
+      </Grid>
+      <Grid x:Name="Editor" Visibility="Collapsed">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="40"/><RowDefinition Height="32"/><RowDefinition Height="251"/>
+          <RowDefinition Height="14"/><RowDefinition Height="42"/>
+        </Grid.RowDefinitions>
+        <Button x:Name="CancelEdit" Content="‹  取消" HorizontalAlignment="Left" Padding="8,5" Background="Transparent" Foreground="#005FB8"/>
+        <TextBlock Text="自定义键位" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="18" FontWeight="Bold"/>
+        <Button x:Name="DefaultKeys" Content="恢复默认" HorizontalAlignment="Right" Padding="8,5" Background="Transparent" Foreground="#005FB8"/>
+        <TextBlock x:Name="KeyHint" Grid.Row="1" FontSize="12.5" TextWrapping="Wrap" Margin="5,0" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+        <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="4,5">
+          <ScrollViewer x:Name="KeyScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="KeyRows"/>
+          </ScrollViewer>
+        </Border>
+        <Button Grid.Row="4" x:Name="SaveKeys" Background="#0067C0" Foreground="White" FontSize="15" FontWeight="DemiBold" Content="保存并使用"/>
       </Grid>
       <Grid x:Name="Demo" Visibility="Collapsed">
         <Grid.RowDefinitions><RowDefinition Height="41"/><RowDefinition Height="290"/><RowDefinition Height="48"/></Grid.RowDefinitions>

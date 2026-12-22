@@ -22,6 +22,7 @@ try {
     Invoke-CheckedProgram '.\Checks.exe'
     if($Desktop) { Invoke-CheckedProgram '.\Checks.exe' @('--desktop') }
     if($Maps){
+        Invoke-CheckedProgram '.\Checks.exe' @('--small',$frames)
         Invoke-CheckedProgram '.\Checks.exe' @('--map',"$frames\fullA.png")
         Invoke-CheckedProgram '.\Checks.exe' @('--sequence',"$frames\fullA.png","$frames\fullB.png","$frames\zoomA.png","$frames\zoomB.png","$frames\zoomC.png","$frames\crop.png")
         Invoke-CheckedProgram '.\Checks.exe' @('--follow',"$frames\fullB.png","$frames\zoomA.png","$frames\zoomB.png","$frames\zoomC.png","$frames\route.png")
@@ -29,8 +30,8 @@ try {
     }
     if($Replay){
         Copy-Item -LiteralPath "$PSScriptRoot\replay\play60.log" -Destination . -Force
-        $files=@('MapScan.cs','GridReader.cs','RouteReader.cs','Landmarks.cs','Flight.cs','Chart.cs','MapWatch.cs','Capture.cs','Overlay.cs','RoomMode.cs')
-        Invoke-CheckedProgram "$fx\csc.exe" ($refs+@('/nowarn:0649','/out:ReplayTest.exe','/resource:Rooms.csv,Rooms.csv','/resource:Terrain.bin,Terrain.bin',"$PSScriptRoot\replay\ReplayTest.cs")+$files)
+        $files=@('Bindings.cs','MapScan.cs','GridReader.cs','RouteReader.cs','Landmarks.cs','Flight.cs','Chart.cs','MapWatch.cs','Capture.cs','Overlay.cs','RoomMode.cs')
+        Invoke-CheckedProgram "$fx\csc.exe" ($refs+@('/nowarn:0649','/out:ReplayTest.exe','/resource:Rooms.csv,Rooms.csv','/resource:Terrain.bin,Terrain.bin','/resource:SmallMaps.bin,SmallMaps.bin',"$PSScriptRoot\replay\ReplayTest.cs")+$files)
         Invoke-CheckedProgram '.\ReplayTest.exe'
     }
     "All requested checks passed."

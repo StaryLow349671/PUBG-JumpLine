@@ -76,6 +76,7 @@ namespace JumpLine
             Watch.Changed=delegate(Placement found)
             {
                 if(found==null) HideFrom(0);
+                else if(found.Map.Rooms.Count==0) Stop();
                 else ShowPoints(found);
             };
             Watch.Ended=Finish;

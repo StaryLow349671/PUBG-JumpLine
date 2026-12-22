@@ -13,13 +13,15 @@ namespace JumpLine
             return mask[b*width+a];
         }
 
+        double MapZoom { get { return output.Position==null ? 1 : output.Position.Side/size; } }
+
         // Consensus over red pixels gives a line even when the map is busy with place labels.
         bool FindAxis(out Point centre,out Vector u)
         {
             centre=new Point(); u=new Vector();
             if (red.Count<Math.Max(34,size*.065) || red.Count>=100000) return false;
             Random random=new Random(151);
-            double tol=Math.Max(2.2,size*.0024);
+            double tol=Math.Max(2.2,size*Math.Max(.0024,MapZoom*.00047));
             int stride=Math.Max(1,red.Count/2400),best=0;
             for (int i=0;i<530;i++)
             {
@@ -108,6 +110,9 @@ namespace JumpLine
             Vector normal=new Vector(-u.Y,u.X);
             int span=(int)Math.Ceiling(Math.Sqrt((double)width*width+(double)height*height)),tol=Math.Max(1,(int)Math.Round(size/920.0));
             byte[] track=new byte[2*span+1];
+            // The white segments grow with zoom. Keep red runs in the same
+            // chain when there are only two visible red dashes at maximum zoom.
+            double maxGap=Math.Max(63,size*Math.Max(.101,.026*MapZoom));
             int first=0,last=0,lo=0,hi=0,chain=0,best=0;
             for(int t=-span;t<=span;t++)
             {
@@ -121,7 +126,7 @@ namespace JumpLine
                 }
                 track[span+t]=color;
                 if (color!=1) continue;
-                if(chain==0 || t-hi>Math.Max(63,size*.101)) { lo=t; chain=0; }
+                if(chain==0 || t-hi>maxGap) { lo=t; chain=0; }
                 hi=t; chain++;
                 if(chain>best) { first=lo; last=hi; best=chain; }
             }
@@ -137,7 +142,9 @@ namespace JumpLine
                 if(c!=prev) { run=0; prev=c; }
                 if(++run==Math.Max(3,size/210)) varied++;
             }
-            if(occupied<length*.62 || varied<5 || whites<.17*length || best<length*.17) return;
+            bool cropped=MapZoom>=10 && length>size*.52 && occupied>length*.91 &&
+                         whites>length*.26 && best>length*.26;
+            if(occupied<length*.62 || varied<(cropped ? 3 : 5) || whites<.17*length || best<length*.17) return;
             Tip a=Symbols(centre,u,first,-1),b=Symbols(centre,u,last,1);
             double av=a.Vote,bv=b.Vote;
             bool towardB=bv>=av;
@@ -145,7 +152,11 @@ namespace JumpLine
             Tip back=towardB ? a : b;
             bool solid=front.Arrow>=.79 && front.Vote>.075 && front.Vote-back.Vote>.105;
             bool paired=front.Arrow>=.74 && front.Vote>.03 && back.Circle>.80 && back.Vote<-.07;
-            bool know=solid || paired;
+            // A bright coastline near the tip can also score as a disk.
+            // Require strong evidence at both ends before accepting a narrow vote.
+            bool clearPair=front.Arrow>=.85 && front.Vote>.02 && back.Circle>=.89 &&
+                back.Vote<-.08 && front.Vote-back.Vote>.11;
+            bool know=solid || paired || clearPair;
             int sign=towardB ? 1 : -1;
             double from=towardB ? first : last, to=towardB ? last : first;
             if (know)

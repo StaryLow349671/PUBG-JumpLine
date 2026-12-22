@@ -105,10 +105,24 @@ namespace JumpLine
         internal const int ClearMeasure=2, Measure=3, UndoMeasure=Measure+10;
         internal const int Rooms=5, Scan=6, Landing=7, Route=8, Toggle=9, Clear=10;
         internal const int Reverse=Route+10, MoveHud=Toggle+10;
-        internal static readonly int[] All={Rooms,Scan,Landing,Route,Toggle,Clear,Reverse,MoveHud,Measure,UndoMeasure,ClearMeasure};
-        internal static string Label(int key,string prefix)
+        internal static readonly int[] All={Rooms,Scan,Landing,Measure,UndoMeasure,ClearMeasure,Route,Reverse,Toggle,MoveHud,Clear};
+        internal static string Title(int id)
         {
-            return prefix+(key>10 ? "Shift+" : "")+"F"+(key>10 ? key-10 : key);
+            switch(id)
+            {
+                case Rooms: return "密室位置";
+                case Scan: return "自动识别地图";
+                case Landing: return "选落点";
+                case Measure: return "测距加点";
+                case UndoMeasure: return "撤销测距点";
+                case ClearMeasure: return "清空测距";
+                case Route: return "修正航线";
+                case Reverse: return "反转航向";
+                case Toggle: return "显示或隐藏航线";
+                case MoveHud: return "移动提示框";
+                case Clear: return "清空航线和落点";
+                default: throw new ArgumentOutOfRangeException("id");
+            }
         }
     }
 
@@ -116,20 +130,18 @@ namespace JumpLine
     {
         private readonly IntPtr hwnd;
         private readonly List<int> held = new List<int>();
-        internal bool Ctrl;
-        internal string Prefix { get { return Ctrl ? "Ctrl+" : ""; } }
+        internal KeyMap Bindings=KeyMap.Preset(false);
         internal ShortcutSet(IntPtr owner) { hwnd=owner; }
         internal string Claim()
         {
             foreach (int id in Hotkey.All)
             {
                 if (held.Contains(id)) continue;
-                int f = id > 10 ? id-10 : id;
-                uint modifiers = 0x4000u | (Ctrl ? 2u : 0u) | (id > 10 ? 4u : 0u);
-                if (!Native.RegisterHotKey(hwnd,id,modifiers,(uint)(0x6F+f)))
+                Chord chord=Bindings[id];
+                if (!Native.RegisterHotKey(hwnd,id,0x4000u|chord.Mods,chord.KeyCode))
                 {
                     Release(false);
-                    return Hotkey.Label(id,Prefix);
+                    return Bindings.Label(id);
                 }
                 held.Add(id);
             }

@@ -13,6 +13,7 @@ namespace JumpLine
             int cases=0,ok=0,miss=0,falseMatch=0;
             foreach(var m in RoomMap.All)
             {
+                if(m.Rooms.Count==0) continue; // Separate screenshot tests for Sanhok and Karakin.
                 string file=Path.Combine(args[0],"ref-"+m.Id+".raw");
                 var src=File.ReadAllBytes(file);
                 int n=(int)Math.Sqrt(src.Length);

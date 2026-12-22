@@ -64,7 +64,33 @@ namespace JumpLine
         internal Flight Model;
         internal bool Practice;
         internal double SourceWidth, SourceHeight;
-        internal string Prefix = "";
+        private KeyMap keys=KeyMap.Preset(false);
+        private double scanWidth=108,hudWidth=264,rulerWidth=298;
+        internal KeyMap Bindings
+        {
+            get { return keys; }
+            set
+            {
+                keys=value;
+                Func<int,string> label=keys.Label;
+                scanWidth=Math.Max(108,Math.Ceiling(Ink.Text(label(Hotkey.Scan)+" 识别地图",Ink.Dark,13,true).Width)+22);
+                double rest=Ink.Text(HeaderKeys(),Ink.Dark,12.5,false).Width;
+                string pair=label(Hotkey.Scan).Length>label(Hotkey.Measure).Length ?
+                    label(Hotkey.Scan) : label(Hotkey.Measure);
+                double prompt=Ink.Text(pair+" 重新识别，或按 "+label(Hotkey.Route)+" 取起点",Ink.Dark,12,false).Width;
+                hudWidth=Math.Max(264,Math.Ceiling(Math.Max(scanWidth+rest+40,prompt+28)));
+                rulerWidth=Math.Max(Math.Max(hudWidth,298),Math.Ceiling(Ink.Text(MeasureKeys(false),Ink.Dark,12,false).Width)+30);
+            }
+        }
+        private string HeaderKeys()
+        {
+            return keys.Label(Hotkey.Rooms)+" 密室    "+keys.Label(Hotkey.Landing)+" 选落点";
+        }
+        private string MeasureKeys(bool second)
+        {
+            return keys.Label(Hotkey.Measure)+(second ? " 取第二点" : " 继续加点")+"     "+
+                keys.Label(Hotkey.UndoMeasure)+" 撤销     "+keys.Label(Hotkey.ClearMeasure)+" 清空测距";
+        }
         internal int Corner;
         internal Action Updated;
         internal Action ArrangeButton;
@@ -287,7 +313,7 @@ namespace JumpLine
             }
             if (Model.Target.HasValue)
             {
-                double radius = 800 * Model.Scale * (Practice ? 1 : w / SourceWidth);
+                double radius = Model.JumpRadius * Model.Scale * (Practice ? 1 : w / SourceWidth);
                 dc.DrawEllipse(null,new Pen(Ink.Under,2.6),target,radius,radius);
                 dc.DrawEllipse(null,Ink.Stroke(Ink.Gold,1.4,true),target,radius,radius);
             }
@@ -346,10 +372,10 @@ namespace JumpLine
         }
         private Rect ChooseHud()
         {
-            double width = Prefix == "" ? 264 : 350, height = 76;
+            double width = hudWidth, height = 76;
             if(Model.MeasureCount>0 && !Model.Reacquiring)
             {
-                width=Prefix=="" ? 298 : 397;
+                width=rulerWidth;
                 height=Model.MeasureCount==1 ? 101 : 125;
             }
             Rect first = Rect.Empty;
@@ -371,14 +397,14 @@ namespace JumpLine
             dc.DrawRoundedRectangle(Ink.Color("#41091F35"),null,new Rect(box.X,box.Y+3,box.Width,box.Height),10,10);
             dc.DrawRoundedRectangle(Ink.Color("#FAF5F8FC"),new Pen(Ink.Color("#C7D4E2"),1),box,9,9);
             double x=box.X+13, y=box.Y+10;
-            string route=Hotkey.Label(Hotkey.Route,Prefix), scan=Hotkey.Label(Hotkey.Scan,Prefix);
-            string landing=Hotkey.Label(Hotkey.Landing,Prefix), rooms=Hotkey.Label(Hotkey.Rooms,Prefix);
-            ButtonBox=new Rect(x,y,Prefix=="" ? 108 : 139,29);
+            string route=keys.Label(Hotkey.Route), scan=keys.Label(Hotkey.Scan);
+            string landing=keys.Label(Hotkey.Landing);
+            ButtonBox=new Rect(x,y,scanWidth,29);
             dc.DrawRoundedRectangle(Ink.Color(Hover ? "#00569F" : "#0067C0"),null,ButtonBox,5,5);
             Ink.Center(dc,scan+" 识别地图",new Point(x+ButtonBox.Width/2,y+14.5),Brushes.White,13);
             if(ArrangeButton!=null) ArrangeButton();
-            FormattedText keys=Ink.Text(rooms+" 密室    "+landing+" 选落点",grey,12.5,false);
-            dc.DrawText(keys,new Point(box.Right-13-keys.Width,y+(29-keys.Height)/2));
+            FormattedText header=Ink.Text(HeaderKeys(),grey,12.5,false);
+            dc.DrawText(header,new Point(box.Right-13-header.Width,y+(29-header.Height)/2));
             string status;
             Brush accent=text;
             if(Model.Error!=null) { status=Model.Error; accent=orange; }
@@ -389,17 +415,18 @@ namespace JumpLine
                 status=Model.Scanned ? "请缩小到完整地图，再按 "+scan : "打开大地图后识别航线";
                 if(Model.Scanned) accent=orange;
             }
-            else if(!Model.A.HasValue && Model.View!=null) status="地图跟随中   "+Hotkey.Label(Hotkey.Measure,Prefix)+" 测距   "+route+" 航线";
+            else if(!Model.A.HasValue && Model.View!=null) status="地图跟随中   "+keys.Label(Hotkey.Measure)+" 测距   "+route+" 航线";
             else if(!Model.A.HasValue) status=scan+" 重新识别，或按 "+route+" 取起点";
             else if(!Model.B.HasValue) status="沿飞行方向按 "+route+" 取第二点";
             else if(Model.Pending) { status="鼠标指向航线终点，按 "+route+" 确认"; accent=orange; }
             else if(r==null)
             {
-                status=Model.View==null ? "已识别航线，移动地图后请重新识别" : "航线跟随中，指向落点按 "+landing;
+                status=Model.View==null ? "已识别航线，移动地图后请重新识别" :
+                    Model.JumpRadius==600 ? "卡拉金 600 m   ·   "+landing+" 选落点" : "航线跟随中，指向落点按 "+landing;
             }
             else
             {
-                status=(r.ReachesCircle ? "跳点 "+r.JumpText+"   ·   最近 "+Result.Meters(r.MinMeters) :
+                status=(r.ReachesCircle ? "跳点 "+r.JumpText+"   ·   最近 "+r.Meters(r.MinMeters) :
                     "最近点 "+r.JumpText)+(outside ? "   ·   屏外" : "");
                 accent=r.ReachesCircle ? green : orange;
             }
@@ -407,16 +434,13 @@ namespace JumpLine
             if(line.Width>box.Width-26) line=Ink.Text(status,accent,12,false);
             dc.DrawText(line,new Point(x,y+36));
             if(Model.Reacquiring || Model.MeasureCount==0) return;
-            string add=Hotkey.Label(Hotkey.Measure,Prefix);
-            string undo=Hotkey.Label(Hotkey.UndoMeasure,Prefix);
-            string clear=Hotkey.Label(Hotkey.ClearMeasure,Prefix);
             if(Model.MeasureCount>1)
             {
-                // Format without the jump calculator's special rounding at 800 m.
+                // Format without the jump calculator's special rounding near the jump radius.
                 Ink.Print(dc,"直线  "+Model.DirectMeters.ToString("0")+" m",x,y+60,Ink.Color("#006988"),14,true);
                 Ink.Print(dc,"沿路线  "+Model.PathMeters.ToString("0")+" m",x+box.Width*.44,y+60,Ink.Color("#723091"),14,true);
             }
-            string help=add+(Model.MeasureCount==1 ? " 取第二点" : " 继续加点")+"     "+undo+" 撤销     "+clear+" 清空测距";
+            string help=MeasureKeys(Model.MeasureCount==1);
             Ink.Print(dc,help,x,y+(Model.MeasureCount==1 ? 61 : 85),grey,12,false);
         }
     }
