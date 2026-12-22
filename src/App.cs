@@ -13,7 +13,7 @@ using Screen = System.Windows.Forms.Screen;
 [assembly: AssemblyTitle("航线尺 · JumpLine")]
 [assembly: AssemblyDescription("自动识别地图网格和航向的 800 m 跳点计算工具")]
 [assembly: AssemblyProduct("JumpLine")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace JumpLine
@@ -196,7 +196,7 @@ namespace JumpLine
         public static void Main()
         {
             bool first;
-            using (Mutex mutex = new Mutex(true,@"Local\JumpLineAuto_v10",out first))
+            using (Mutex mutex = new Mutex(true,@"Local\JumpLineAuto_v11",out first))
             {
                 if (!first)
                 {

@@ -270,6 +270,12 @@ namespace JumpLine
             bool off = r != null && Outside(j);
             Point marker = off ? EdgePoint(j,a,b) : j;
             Brush signal = r != null && !r.ReachesCircle ? Ink.Amber : Ink.Mint;
+            Point[] measured=new Point[Model.MeasureCount];
+            for(int i=0;i<measured.Length;i++)
+            {
+                measured[i]=Map(Model.MeasurePoint(i));
+                marks.Add(measured[i]);
+            }
             if (Model.A.HasValue) marks.Add(a);
             if (Model.B.HasValue) marks.Add(b);
             if (Model.Target.HasValue) marks.Add(target);
@@ -318,12 +324,34 @@ namespace JumpLine
                 }
             }
             if (Model.Target.HasValue && !Outside(target)) DrawLabel(dc,"落点",target,Ink.Gold,false);
+            DrawMeasurement(dc,measured);
             if (!Practice) DrawHud(dc, r, off);
         }
 
+        private static readonly Brush PathColor=Ink.Color("#E4ACFF"), DirectColor=Ink.Color("#79F5FF");
+        private void DrawMeasurement(DrawingContext dc, Point[] pts)
+        {
+            if(pts.Length==0) return;
+            if(pts.Length>2)
+                Ink.Segment(dc,pts[0],pts[pts.Length-1],DirectColor,1.8,true);
+            for(int i=1;i<pts.Length;i++)
+                Ink.Segment(dc,pts[i-1],pts[i],pts.Length==2 ? DirectColor : PathColor,2,false);
+            for(int i=0;i<pts.Length;i++)
+            {
+                if(Outside(pts[i])) continue;
+                dc.DrawEllipse(i==0 || i==pts.Length-1 ? DirectColor : PathColor,
+                    new Pen(Ink.Dark,2),pts[i],10,10);
+                Ink.Center(dc,(i+1).ToString(),pts[i],Ink.Dark,11);
+            }
+        }
         private Rect ChooseHud()
         {
             double width = Prefix == "" ? 264 : 350, height = 76;
+            if(Model.MeasureCount>0 && !Model.Reacquiring)
+            {
+                width=Prefix=="" ? 298 : 397;
+                height=Model.MeasureCount==1 ? 101 : 125;
+            }
             Rect first = Rect.Empty;
             for (int n=0;n<4;n++)
             {
@@ -354,13 +382,14 @@ namespace JumpLine
             string status;
             Brush accent=text;
             if(Model.Error!=null) { status=Model.Error; accent=orange; }
-            else if(Model.Reacquiring) status=Model.A.HasValue || Model.Target.HasValue ?
+            else if(Model.Reacquiring) status=Model.A.HasValue || Model.Target.HasValue || Model.MeasureCount>0 ?
                 "已保留记录，正在重新定位…" : "正在重新定位地图…";
             else if(!Model.Calibrated)
             {
                 status=Model.Scanned ? "请缩小到完整地图，再按 "+scan : "打开大地图后识别航线";
                 if(Model.Scanned) accent=orange;
             }
+            else if(!Model.A.HasValue && Model.View!=null) status="地图跟随中   "+Hotkey.Label(Hotkey.Measure,Prefix)+" 测距   "+route+" 航线";
             else if(!Model.A.HasValue) status=scan+" 重新识别，或按 "+route+" 取起点";
             else if(!Model.B.HasValue) status="沿飞行方向按 "+route+" 取第二点";
             else if(Model.Pending) { status="鼠标指向航线终点，按 "+route+" 确认"; accent=orange; }
@@ -377,6 +406,18 @@ namespace JumpLine
             FormattedText line=Ink.Text(status,accent,13.5,true);
             if(line.Width>box.Width-26) line=Ink.Text(status,accent,12,false);
             dc.DrawText(line,new Point(x,y+36));
+            if(Model.Reacquiring || Model.MeasureCount==0) return;
+            string add=Hotkey.Label(Hotkey.Measure,Prefix);
+            string undo=Hotkey.Label(Hotkey.UndoMeasure,Prefix);
+            string clear=Hotkey.Label(Hotkey.ClearMeasure,Prefix);
+            if(Model.MeasureCount>1)
+            {
+                // Format without the jump calculator's special rounding at 800 m.
+                Ink.Print(dc,"直线  "+Model.DirectMeters.ToString("0")+" m",x,y+60,Ink.Color("#006988"),14,true);
+                Ink.Print(dc,"沿路线  "+Model.PathMeters.ToString("0")+" m",x+box.Width*.44,y+60,Ink.Color("#723091"),14,true);
+            }
+            string help=add+(Model.MeasureCount==1 ? " 取第二点" : " 继续加点")+"     "+undo+" 撤销     "+clear+" 清空测距";
+            Ink.Print(dc,help,x,y+(Model.MeasureCount==1 ? 61 : 85),grey,12,false);
         }
     }
 }

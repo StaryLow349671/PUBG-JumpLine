@@ -56,6 +56,7 @@ namespace JumpLine
             m.Take(7,target);
             m.Rescan(new ScanResult{Position=new Placement{Map=RoomMap.All[1],Side=1080}});
             Assert(!m.Target.HasValue && !m.A.HasValue,"different map resets");
+            MeasureTests();
             Random rnd = new Random(27);
             for (int i=0;i<10000;i++)
             {
@@ -75,6 +76,54 @@ namespace JumpLine
                 Assert(Math.Abs(Vector.CrossProduct(r.Jump-start,axis))<1e-7,"on route");
             }
             Console.WriteLine("Geometry OK: "+checkedCount+" checks");
+        }
+        static void MeasureTests()
+        {
+            var m=new Flight();
+            m.Use(new ScanResult{Kilometre=135});
+            m.Take(3,new P(100,100));
+            Assert(m.MeasureCount==0 && m.Error!=null,"no screen-only points");
+            int cases=0;
+            foreach(var map in RoomMap.All)
+            foreach(double z in new[]{1.0,2.102,4.0,8.0,16.0})
+            {
+                var origin=new Vector(420,0);
+                double side=1080*z;
+                var pos=new Placement{Map=map,Side=side,X=540-side*.5,Y=540-side*.5};
+                m.Use(new ScanResult{Position=pos,Offset=origin});
+                double meter=side/(map.Cells*1000.0);
+                P a=new P(960-15*meter,540-20*meter);
+                P mid=a+new Vector(30*meter,0), end=mid+new Vector(0,40*meter);
+                m.Take(3,a); m.Take(3,a);
+                Assert(m.MeasureCount==1 && m.Error!=null,"duplicate");
+                m.Take(3,end);
+                Assert(Near(m.DirectMeters,50) && Near(m.PathMeters,50),"two points");
+                m.Take(13,new P()); m.Take(3,mid); m.Take(3,end);
+                Assert(Near(m.DirectMeters,50) && Near(m.PathMeters,70),"30+40 right angle");
+                m.Take(10,new P());
+                Assert(m.MeasureCount==3,"flight clear independent");
+                m.Rescan(new ScanResult());
+                m.Take(3,end);
+                Assert(m.Reacquiring && m.MeasureCount==3,"block while lost");
+                m.Rescan(new ScanResult{Position=pos,Offset=origin});
+                Assert(!m.Reacquiring && (m.MeasurePoint(2)-end).Length<.001,"rescan measure only");
+                m.Take(2,new P());
+                Assert(m.MeasureCount==0 && m.Calibrated,"independent clear");
+                cases++;
+            }
+            var home=new Placement{Map=RoomMap.All[0],Side=1080};
+            m.Use(new ScanResult{Position=home,Offset=new Vector(420,0)});
+            m.Take(3,new P(30,10));
+            Assert(m.MeasureCount==0 && m.Error!=null,"off map");
+            m.Take(3,new P(960,540));
+            m.Follow(new Placement{Map=home.Map,Side=2160,X=-400,Y=-510});
+            m.Take(3,new P(1181,570));
+            Assert(Near(m.DirectMeters,300),"pan and zoom between clicks");
+            m.Follow(home); m.Take(3,new P(1000.5,594));
+            Assert(Near(m.DirectMeters,500) && Near(m.PathMeters,700),"cross zoom path");
+            m.Rescan(new ScanResult{Position=new Placement{Map=RoomMap.All[1],Side=1080}});
+            Assert(m.MeasureCount==0,"different map clears measurement");
+            Console.WriteLine("Ruler OK: {0} map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m",cases);
         }
         static void Save(FrameworkElement element,string file)
         {
@@ -99,17 +148,17 @@ namespace JumpLine
             System.Windows.Documents.TextElement.SetFontSize(frame,14);
             Assert(app.Get<TextBlock>("Key5").Text=="F5" && app.Get<TextBlock>("Key6").Text=="F6" &&
                 app.Get<TextBlock>("Key7").Text=="F7","new shortcuts");
-            Render(frame,424,373,"home");
+            Render(frame,424,419,"home");
             app.Get<Button>("More").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(app.Get<Grid>("Details").Visibility==Visibility.Visible,"more");
-            Render(frame,424,373,"more");
+            Render(frame,424,419,"more");
             app.Get<Button>("Try").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Render(frame,424,373,"practice");
+            Render(frame,424,419,"practice");
             app.Get<Button>("EndDemo").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             app.Get<RadioButton>("Control").IsChecked=true;
             app.Get<Button>("Back").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(app.Get<TextBlock>("Key7").Text=="Ctrl+F7" && app.Get<TextBlock>("Key18").Text=="Ctrl+Shift+F8","Ctrl labels");
-            Render(frame,424,373,"alternate");
+            Render(frame,424,419,"alternate");
             frame.Child=null;
             app.Home.Content=ui;
         }
@@ -127,6 +176,9 @@ namespace JumpLine
             m.Take(Hotkey.Landing,new P(285,78)); view.Prefix="Ctrl+"; view.Refresh(); Save(panel,"miss");
             m.Take(Hotkey.Landing,new P(49,539)); view.Refresh(); Save(panel,"outside");
             m.Take(Hotkey.Landing,new P(159,510)); view.Refresh(); Save(panel,"overlap");
+            m.Use(new ScanResult{Position=new Placement{Map=RoomMap.All[0],Side=1600,X=-320,Y=-520}});
+            m.Take(3,new P(280,180)); m.Take(3,new P(630,190)); m.Take(3,new P(710,470));
+            view.Refresh(); Save(panel,"measure-ctrl");
         }
         // Calibration fixture for the supplied 899 x 580 reference map.
         private static void Sample(string path)
@@ -216,6 +268,14 @@ namespace JumpLine
                 view.RouteKey(Hotkey.Route,new D(x+160,y+400)); view.RouteKey(Hotkey.Route,new D(x+750,y+400));
                 view.RouteKey(Hotkey.Landing,new D(x+500,y+400));
                 Assert(app.State.Answer.Jump==new P(260,400),"route on screen");
+                SendMessage(h,Native.WmHotkey,new IntPtr(3),IntPtr.Zero);
+                Assert(app.State.MeasureCount==1,"F3");
+                SendMessage(h,Native.WmHotkey,new IntPtr(13),IntPtr.Zero);
+                Assert(app.State.MeasureCount==0,"Shift+F3");
+                view.RouteKey(3,new D(x+400,y+400)); view.RouteKey(3,new D(x+550,y+400));
+                Assert(Near(app.State.DirectMeters,500),"500m desktop");
+                SendMessage(h,Native.WmHotkey,new IntPtr(2),IntPtr.Zero);
+                Assert(app.State.MeasureCount==0 && app.State.Answer.Jump==new P(260,400),"F2 keeps flight");
                 SendMessage(h,Native.WmHotkey,new IntPtr(18),IntPtr.Zero);
                 Assert(app.State.Answer.Jump==new P(740,400),"WM_HOTKEY reverse");
                 SendMessage(h,Native.WmHotkey,new IntPtr(9),IntPtr.Zero);
@@ -348,6 +408,13 @@ namespace JumpLine
                     double screenX=found.X+(b.Width-b.Height)/2;
                     Console.WriteLine("{0}: {1} grid={2:F2} origin={3:F2},{4:F2} score={5:F3}",names[i],found.Map.Id,flight.Kilometre,screenX,found.Y,found.Score);
                     Assert(Math.Abs(flight.Kilometre-pitch[i])<2,"pitch "+i);
+                    // Use hand-checked grid spacings, independent of the measured transform.
+                    var ruler=new Flight(); ruler.Use(flight);
+                    P start=new P(b.Width*.5-pitch[i]*.15,b.Height*.5-pitch[i]*.20);
+                    P turn=start+new Vector(pitch[i]*.3,0);
+                    ruler.Take(3,start); ruler.Take(3,turn); ruler.Take(3,turn+new Vector(0,pitch[i]*.4));
+                    Assert(Math.Abs(ruler.DirectMeters-500)<2 && Math.Abs(ruler.PathMeters-700)<2,"grid ruler "+i);
+                    Console.WriteLine("Grid ruler {0} direct={1:F2} path={2:F2}",names[i],ruler.DirectMeters,ruler.PathMeters);
                     Assert(Math.Abs(screenX-ox[i])<10 && Math.Abs(found.Y-oy[i])<10,"origin "+i);
                     if(i<=3) Assert(flight.DirectionKnown && flight.Start.Value.X>flight.End.Value.X,"direction "+i);
                     else Assert(!flight.HasLine,"avoid false line "+i);
@@ -388,6 +455,7 @@ namespace JumpLine
             }
             Assert(flight.View!=null && flight.Answer==null && !flight.Pending,"flight source");
             flight.Take(Hotkey.Landing,new P(810,695));
+            flight.Take(3,new P(882,521)); flight.Take(3,new P(1017,521)); flight.Take(3,new P(1017,622.25));
             P a=flight.A.Value,b=flight.B.Value,t=flight.Target.Value,jump=flight.Answer.Jump;
             double minimum=flight.Answer.MinMeters;
             var reader=new MapScan(frames[0],true);
@@ -397,6 +465,8 @@ namespace JumpLine
                 Placement view=reader.Locate(flight.View);
                 Assert(flight.Follow(view),"location "+i);
                 Assert(Near(minimum,flight.Answer.MinMeters),"physical minimum");
+                Assert(Near(flight.DirectMeters,1250) && Near(flight.PathMeters,1750),"1000+750m map");
+                Assert((flight.MeasurePoint(0)-new P(420+view.X+462*view.Side/1080,view.Y+521*view.Side/1080)).Length<.001,"measure anchored");
                 Assert(Near(flight.Answer.RadiusPixels,view.Side/10),"circle size");
                 P jumpGuess=view.Pin(new P((jump.X-420)/1080,jump.Y/1080))+new Vector(420,0);
                 Assert((flight.Answer.Jump-jumpGuess).Length<.0001,"jump anchored "+i);
@@ -431,7 +501,7 @@ namespace JumpLine
                 Console.WriteLine("New user screenshot: max perpendicular separation {0:F2}px",err);
                 Assert(err<3.5,"old A and B projected onto red route");
             }
-            var watch=new MapWatch();
+            var watch=new MapWatch { Foreground=()=>IntPtr.Zero };
             var loop=new DispatcherFrame();
             int observed=0,reported=0;
             var wall=new System.Diagnostics.Stopwatch();
@@ -457,6 +527,79 @@ namespace JumpLine
             foreach(var f in frames) f.Dispose();
             Assert(reported==120,"replay finished");
         }
+        // Test-only pipe from tests/video.py. Center a square using each video's dimensions.
+        private static void VideoTest()
+        {
+            using(var input=new BinaryReader(Console.OpenStandardInput()))
+            {
+                int side=input.ReadInt32();
+                Assert(side>=480 && side<=4320,"video height");
+                int bytes=checked(side*side*4);
+                byte[] buffer=new byte[bytes];
+                var m=new Flight();
+                MapScan scan=null;
+                int total=0, lost=0, peak=0, recoveries=0;
+                bool returned=false;
+                double topZoom=0;
+                int peakScaleChecks=0;
+                using(var image=new System.Drawing.Bitmap(side,side,System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+                for(;;)
+                {
+                    double time=input.ReadDouble();
+                    if(time<0) break;
+                    int n=0;
+                    while(n<bytes)
+                    {
+                        int read=input.Read(buffer,n,bytes-n);
+                        if(read==0) throw new EndOfStreamException();
+                        n+=read;
+                    }
+                    var pixels=image.LockBits(new System.Drawing.Rectangle(0,0,side,side),
+                        System.Drawing.Imaging.ImageLockMode.WriteOnly,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+                    try { Marshal.Copy(buffer,0,pixels.Scan0,bytes); }
+                    finally { image.UnlockBits(pixels); }
+                    if(scan==null) scan=new MapScan(image,true);
+                    else scan.ReadPixels(image);
+                    Placement view=scan.Locate(m.View);
+                    total++;
+                    if(view==null)
+                    {
+                        lost++;
+                        m.Reacquiring=true;
+                        continue;
+                    }
+                    Assert(view.Map.Id=="erangel","video map");
+                    if(m.View==null)
+                    {
+                        Assert(Math.Abs(view.Side-side)<5,"start full map");
+                        m.Use(new ScanResult{Position=view});
+                        double k=side/8000.0;
+                        P a=new P(side*.50,side*.71);
+                        m.Take(3,a); m.Take(3,a+new Vector(k*300,0)); m.Take(3,a+new Vector(k*300,k*400));
+                    }
+                    if(m.Reacquiring) recoveries++;
+                    Assert(m.Follow(view),"reproject");
+                    Assert(Near(m.DirectMeters,500) && Near(m.PathMeters,700),"500 / 700 video");
+                    Assert((m.MeasurePoint(2)-view.Pin(new P(.5375,.76))).Length<.01,"video endpoint");
+                    topZoom=Math.Max(topZoom,view.Side/side);
+                    if(view.Side>side*15.9) peak++;
+                    if(time>22.3 && side==1076)
+                    {
+                        // This clip's final grid has 216 pixels per 100 m. Treat it as
+                        // independent ground truth only in this regression test.
+                        var check=new Flight();
+                        check.Use(new ScanResult{Position=view});
+                        check.Take(3,new P(120,80)); check.Take(3,new P(768,80)); check.Take(3,new P(768,944));
+                        Assert(Math.Abs(check.DirectMeters-500)<2 && Math.Abs(check.PathMeters-700)<2,"video final scale");
+                        peakScaleChecks++;
+                    }
+                    if(peak>0 && time>13 && view.Side==side) returned=true;
+                }
+                Console.WriteLine("Video frames={0}, located={1}, withheld={2}, recoveries={3}, peak={4:F2}x, peak frames={5}, full return={6}, 500 / 700 m",total,total-lost,lost,recoveries,topZoom,peak,returned);
+                Console.WriteLine("Final grid 216 px/100m: {0} video checks within 2 m",peakScaleChecks);
+                Assert(peak>0 && returned && recoveries>0 && peakScaleChecks>0,"video coverage");
+            }
+        }
         [STAThread]
         public static int Main(string[] args)
         {
@@ -467,7 +610,8 @@ namespace JumpLine
                 Application application=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
                 MainPanel app=new MainPanel();
                 application.MainWindow=app.Home;
-                if (args.Length==2 && args[0]=="--sample") { Sample(args[1]); app.Home.Close(); }
+                if(args.Length==1 && args[0]=="--video") { VideoTest(); app.Home.Close(); }
+                else if (args.Length==2 && args[0]=="--sample") { Sample(args[1]); app.Home.Close(); }
                 else if(args.Length==2 && args[0]=="--map") { ScanTests(args[1]); app.Home.Close(); }
                 else if(args.Length>1 && args[0]=="--sequence") { RoomTests(args); app.Home.Close(); }
                 else if(args.Length>1 && args[0]=="--follow") { FollowTests(args); app.Home.Close(); }

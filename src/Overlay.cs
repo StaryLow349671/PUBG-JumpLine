@@ -89,7 +89,7 @@ namespace JumpLine
         internal void RouteKey(int key, System.Drawing.Point cursor)
         {
             if (key == Hotkey.MoveHud) { Canvas.Corner=(Canvas.Corner+1)%4; Present(); return; }
-            if (!Area.Contains(cursor) && (key==Hotkey.Landing || key==Hotkey.Route))
+            if (!Area.Contains(cursor) && (key==Hotkey.Landing || key==Hotkey.Route || key==Hotkey.Measure))
             {
                 Canvas.Model.Error = "请在地图所在屏幕取点，或重新识别地图";
                 Canvas.Refresh();
@@ -102,9 +102,10 @@ namespace JumpLine
 
     internal static class Hotkey
     {
+        internal const int ClearMeasure=2, Measure=3, UndoMeasure=Measure+10;
         internal const int Rooms=5, Scan=6, Landing=7, Route=8, Toggle=9, Clear=10;
         internal const int Reverse=Route+10, MoveHud=Toggle+10;
-        internal static readonly int[] All={Rooms,Scan,Landing,Route,Toggle,Clear,Reverse,MoveHud};
+        internal static readonly int[] All={Rooms,Scan,Landing,Route,Toggle,Clear,Reverse,MoveHud,Measure,UndoMeasure,ClearMeasure};
         internal static string Label(int key,string prefix)
         {
             return prefix+(key>10 ? "Shift+" : "")+"F"+(key>10 ? key-10 : key);

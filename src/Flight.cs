@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Collections.Generic;
 
 namespace JumpLine
 {
@@ -45,6 +46,35 @@ namespace JumpLine
         internal Placement View;
         private Point? first,second,landing;
         private Vector offset;
+        // Waypoints live in the same map coordinates as the flight, independent of its target.
+        private readonly List<Point> waypoints = new List<Point>();
+        internal int MeasureCount { get { return waypoints.Count; } }
+        internal Point MeasurePoint(int i) { return ToScreen(waypoints[i]).Value; }
+        internal double DirectMeters
+        {
+            get { return MeasureCount<2 ? 0 :
+                (waypoints[MeasureCount-1]-waypoints[0]).Length * View.Map.Cells * 1000.0; }
+        }
+        internal double PathMeters
+        {
+            get
+            {
+                if(MeasureCount<2) return 0;
+                double total=0;
+                for(int i=1;i<MeasureCount;i++) total+=(waypoints[i]-waypoints[i-1]).Length;
+                return total * View.Map.Cells * 1000.0;
+            }
+        }
+        private void AddWaypoint(Point screen)
+        {
+            if(View==null) { Error="请缩小至全图后重新识别地图"; return; }
+            var q=ToMap(screen).Value;
+            if(q.X<0 || q.X>1 || q.Y<0 || q.Y>1) { Error="请在地图范围内取点"; return; }
+            if(MeasureCount>0 && (waypoints[MeasureCount-1]-q).Length<1e-10)
+            { Error="与上一点重合，请换个位置"; return; }
+            if(MeasureCount>=99) { Error="已取 99 点，请先清空测距"; return; }
+            waypoints.Add(q);
+        }
         private Point? ToMap(Point? point)
         {
             if(!point.HasValue) return null;
@@ -65,7 +95,7 @@ namespace JumpLine
         {
             // Re-scanning a cropped view must not replace a complete route with
             // missing endpoints. Only compare lines in the new coordinate frame.
-            if(View!=null && (first.HasValue || landing.HasValue))
+            if(View!=null && (first.HasValue || landing.HasValue || MeasureCount>0))
             {
                 if(result.Position==null)
                 {
@@ -95,7 +125,7 @@ namespace JumpLine
                             return;
                         }
                     }
-                    else if(landing.HasValue)
+                    else if(landing.HasValue || MeasureCount>0)
                     {
                         A=result.Start; B=result.End; Pending=!result.DirectionKnown;
                         Remember();
@@ -145,6 +175,7 @@ namespace JumpLine
         }
         internal void Reset()
         {
+            waypoints.Clear();
             A=B=Target=first=second=landing=null;
             Pending=Scanned=WhiteGrid=Reacquiring=false;
             Error=null; Scale=0; View=null; offset=new Vector();
@@ -152,6 +183,12 @@ namespace JumpLine
         internal void Take(int key,Point p)
         {
             Error=null;
+            if(key==Hotkey.ClearMeasure) { waypoints.Clear(); return; }
+            if(key==Hotkey.UndoMeasure)
+            {
+                if(MeasureCount>0) waypoints.RemoveAt(MeasureCount-1);
+                return;
+            }
             if(key==Hotkey.Clear)
             {
                 A=B=Target=null; Pending=false;
@@ -159,6 +196,7 @@ namespace JumpLine
             }
             if(!Calibrated) { Error="请先识别地图"; return; }
             if(Reacquiring) { Error="请稍候，正在重新定位"; return; }
+            if(key==Hotkey.Measure) { AddWaypoint(p); return; }
             if(key==Hotkey.Route)
             {
                 if(Pending)

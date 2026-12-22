@@ -35,6 +35,7 @@ namespace JumpLine
             public void Dispose() { if(timer!=IntPtr.Zero) CloseHandle(timer); }
         }
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        internal Func<IntPtr> Foreground=GetForegroundWindow;
         private readonly Dispatcher dispatcher=Dispatcher.CurrentDispatcher;
         private volatile int generation;
         internal Func<Rectangle,Placement,Placement> Sample { get; set; }
@@ -48,7 +49,7 @@ namespace JumpLine
             Stop();
             Running=true;
             int ticket=generation;
-            IntPtr foreground=GetForegroundWindow();
+            IntPtr foreground=Foreground();
             var sample=Sample;
             Task.Run(()=>Loop(bounds,seed,foreground,ticket,sample));
         }
@@ -77,7 +78,7 @@ namespace JumpLine
                     Stopwatch clock=Stopwatch.StartNew();
                     long missingSince=-1;
                     bool first=true, waiting=false;
-                    while(ticket==generation && GetForegroundWindow()==focus)
+                    while(ticket==generation && Foreground()==focus)
                     {
                         double start=clock.Elapsed.TotalMilliseconds;
                         Placement found=null;
@@ -102,7 +103,7 @@ namespace JumpLine
                         }
                         catch(System.ComponentModel.Win32Exception) { found=null; }
                         catch(ExternalException) { found=null; }
-                        if(ticket!=generation || GetForegroundWindow()!=focus) break;
+                        if(ticket!=generation || Foreground()!=focus) break;
                         if(found==null)
                         {
                             if(!waiting) { waiting=true; Deliver(ticket,null,false); }
