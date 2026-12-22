@@ -1,0 +1,189 @@
+using System;
+using System.Windows;
+
+namespace JumpLine
+{
+    internal sealed class Result
+    {
+        internal const double Radius = 800.0;
+        internal Point Closest, Jump;
+        internal double MinMeters, RadiusPixels;
+        internal bool ReachesCircle;
+        internal bool Tangent { get { return Math.Abs(MinMeters - Radius) < 1e-7; } }
+        internal string Caption { get { return !ReachesCircle ? "最近点" : Tangent ? "相切跳点" : "首次到达"; } }
+        internal string JumpText { get { return ReachesCircle ? "800 m" : Meters(MinMeters); } }
+        internal static string Meters(double value)
+        {
+            if (value > Radius + 1e-7 && value < Radius + .5) return "> 800 m";
+            if (value < Radius - 1e-7 && value >= Radius - .5) return "< 800 m";
+            return Math.Round(value, MidpointRounding.AwayFromZero).ToString("0") + " m";
+        }
+
+        // A and B specify an oriented line. They are not limits of the flight.
+        internal static Result Compute(Point a, Point b, Point target, double pixelsPerMeter)
+        {
+            Vector u = b - a;
+            if (u.Length < 1e-6 || !(pixelsPerMeter > 0) || double.IsInfinity(pixelsPerMeter))
+                throw new ArgumentException("无效的航线或比例尺");
+            u.Normalize();
+            Point closest = a + u * Vector.Multiply(target - a, u);
+            double d = (target - closest).Length / pixelsPerMeter;
+            bool hit = d <= Radius + 1e-7;
+            double back = hit ? Math.Sqrt(Math.Max(0, (Radius - d) * (Radius + d))) : 0;
+            if (Math.Abs(d - Radius) < 1e-7) back = 0;
+            return new Result { Closest = closest, MinMeters = d, ReachesCircle = hit,
+                RadiusPixels = Radius * pixelsPerMeter, Jump = closest - u * (back * pixelsPerMeter) };
+        }
+    }
+
+    internal sealed class Flight
+    {
+        internal Point? A,B,Target;
+        internal double Scale;
+        internal string Error;
+        internal bool Pending, WhiteGrid, Scanned, Reacquiring;
+        internal Placement View;
+        private Point? first,second,landing;
+        private Vector offset;
+        private Point? ToMap(Point? point)
+        {
+            if(!point.HasValue) return null;
+            var p=point.Value-offset;
+            return new Point((p.X-View.X)/View.Side,(p.Y-View.Y)/View.Side);
+        }
+        private Point? ToScreen(Point? point)
+        {
+            return point.HasValue ? (Point?)(View.Pin(point.Value)+offset) : null;
+        }
+        // Always project from map space, never from a previously rounded screen position.
+        private void Remember()
+        {
+            if(View==null) return;
+            first=ToMap(A); second=ToMap(B); landing=ToMap(Target);
+        }
+        internal void Rescan(ScanResult result)
+        {
+            // Re-scanning a cropped view must not replace a complete route with
+            // missing endpoints. Only compare lines in the new coordinate frame.
+            if(View!=null && (first.HasValue || landing.HasValue))
+            {
+                if(result.Position==null)
+                {
+                    Reacquiring=true;
+                    Error=null;
+                    return;
+                }
+                if(result.Position.Map==View.Map)
+                {
+                    offset=result.Offset;
+                    Follow(result.Position);
+                    Error=null;
+                    if(!result.HasLine) return;
+                    if(A.HasValue && B.HasValue)
+                    {
+                        Vector axis=B.Value-A.Value;
+                        axis.Normalize();
+                        double tolerance=Math.Max(4,Scale*20);
+                        if(Math.Abs(Vector.CrossProduct(result.Start.Value-A.Value,axis))<=tolerance &&
+                           Math.Abs(Vector.CrossProduct(result.End.Value-A.Value,axis))<=tolerance)
+                        {
+                            if(Pending && result.DirectionKnown)
+                            {
+                                A=result.Start; B=result.End; Pending=false;
+                                Remember();
+                            }
+                            return;
+                        }
+                    }
+                    else if(landing.HasValue)
+                    {
+                        A=result.Start; B=result.End; Pending=!result.DirectionKnown;
+                        Remember();
+                        return;
+                    }
+                }
+            }
+            Use(result);
+        }
+        internal void Use(ScanResult result)
+        {
+            Reset();
+            Scanned=true;
+            Scale=result.Kilometre/1000;
+            WhiteGrid=result.FromWhite;
+            if(result.HasLine)
+            {
+                A=result.Start; B=result.End;
+                Pending=!result.DirectionKnown;
+            }
+            if(result.Position!=null)
+            {
+                offset=result.Offset;
+                View=result.Position;
+                Scale=View.Side/(View.Map.Cells*1000.0);
+                Remember();
+            }
+        }
+        internal bool Follow(Placement view)
+        {
+            if(View==null || view==null || view.Map!=View.Map || view.Side<=0) return false;
+            if(Reacquiring) Error=null;
+            Reacquiring=false;
+            View=view;
+            A=ToScreen(first); B=ToScreen(second); Target=ToScreen(landing);
+            Scale=view.Side/(view.Map.Cells*1000.0);
+            return true;
+        }
+        internal bool Calibrated { get { return Scale>0; } }
+        internal Result Answer
+        {
+            get
+            {
+                return !Pending && !Reacquiring && Calibrated && A.HasValue && B.HasValue && Target.HasValue
+                    ? Result.Compute(A.Value,B.Value,Target.Value,Scale) : null;
+            }
+        }
+        internal void Reset()
+        {
+            A=B=Target=first=second=landing=null;
+            Pending=Scanned=WhiteGrid=Reacquiring=false;
+            Error=null; Scale=0; View=null; offset=new Vector();
+        }
+        internal void Take(int key,Point p)
+        {
+            Error=null;
+            if(key==Hotkey.Clear)
+            {
+                A=B=Target=null; Pending=false;
+                Remember(); return;
+            }
+            if(!Calibrated) { Error="请先识别地图"; return; }
+            if(Reacquiring) { Error="请稍候，正在重新定位"; return; }
+            if(key==Hotkey.Route)
+            {
+                if(Pending)
+                {
+                    Vector axis=B.Value-A.Value;
+                    double side=Vector.Multiply(p-(A.Value+axis*.5),axis)/axis.LengthSquared;
+                    if(Math.Abs(side)<.08) { Error="请指向飞机飞往的那一端"; return; }
+                    if(side<0) { Point? old=A; A=B; B=old; }
+                    Pending=false;
+                }
+                else if(!A.HasValue || B.HasValue) { A=p; B=null; }
+                else
+                {
+                    if((p-A.Value).Length<15) { Error="两点太近，请在前方更远处取 B"; return; }
+                    B=p;
+                }
+            }
+            else if(key==Hotkey.Landing) Target=p;
+            else if(key==Hotkey.Reverse)
+            {
+                if(!B.HasValue) { Error="先取齐航线上的 A、B 两点"; return; }
+                if(Pending) { Error="请先按航线键指定箭头方向"; return; }
+                Point? start=A; A=B; B=start;
+            }
+            Remember();
+        }
+    }
+}

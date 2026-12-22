@@ -1,0 +1,17 @@
+/local/
+/docs/
+/releases/
+*.exe
+*.dll
+*.pdb
+*.zip
+*.png
+*.jpg
+*.mp4
+*.docx
+*.pdf
+*.log
+!tests/replay/play60.log
+.env*
+.vs/
+__pycache__/

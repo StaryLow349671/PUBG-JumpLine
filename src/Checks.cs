@@ -1,0 +1,482 @@
+﻿using System;
+using System.IO;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using P=System.Windows.Point;
+using D=System.Drawing.Point;
+
+namespace JumpLine
+{
+    internal static class Checks
+    {
+        static int checkedCount;
+        static void Assert(bool ok,string what)
+        {
+            ++checkedCount;
+            if (!ok) throw new InvalidOperationException(what);
+        }
+        static bool Near(double a,double b) { return Math.Abs(a-b)<.000001; }
+        static void MathTests()
+        {
+            Flight m = new Flight();
+            m.Take(Hotkey.Landing,new P(0,0));
+            Assert(m.Error!=null && !m.Target.HasValue,"reject uncalibrated flight");
+            m.Use(new ScanResult{Kilometre=100});
+            m.Take(Hotkey.Route,new P(300,150)); m.Take(Hotkey.Route,new P(300,150));
+            Assert(!m.B.HasValue && m.Error!=null,"duplicate route rejected");
+            m.Take(Hotkey.Route,new P(400,150)); m.Take(Hotkey.Landing,new P(300,150));
+            Assert(m.Answer.Jump==new P(220,150),"first along direction / extends before A");
+            m.Take(Hotkey.Reverse,new P());
+            Assert(m.Answer.Jump==new P(380,150),"reverse");
+            m.Take(Hotkey.Landing,new P(300,230));
+            Assert(m.Answer.Tangent && m.Answer.Jump==new P(300,150),"tangent");
+            m.Take(Hotkey.Landing,new P(300,254));
+            Assert(!m.Answer.ReachesCircle && Near(m.Answer.MinMeters,1040) && m.Answer.Jump==m.Answer.Closest,"miss");
+            m.Take(Hotkey.Route,new P(70,50)); m.Take(Hotkey.Route,new P(70,200)); m.Take(Hotkey.Landing,new P(118,200));
+            Assert(m.Answer.Jump==new P(70,136) && Near(m.Answer.MinMeters,480),"vertical");
+            m.Take(Hotkey.Clear,new P());
+            Assert(m.Calibrated && !m.Target.HasValue && !m.A.HasValue && m.Answer==null,"round reset");
+            var originalScan=new ScanResult{Position=new Placement{Map=RoomMap.All[0],Side=1080},Offset=new Vector(420,0),
+                Start=new P(750,320),End=new P(900,620),DirectionKnown=true};
+            m.Use(originalScan); m.Take(7,new P(870,600)); m.Take(18,new P());
+            P target=m.Target.Value, jump=m.Answer.Jump;
+            m.Rescan(new ScanResult());
+            Assert(m.Reacquiring && m.Target==target && m.Answer==null,"failed recognition does not erase data");
+            m.Rescan(new ScanResult{Position=new Placement{Map=RoomMap.All[0],Side=17280,X=-6760,Y=-9000},Offset=originalScan.Offset});
+            Assert((m.Target.Value-new P(860,600)).Length<.001 && m.Answer!=null,"16x without line");
+            m.Rescan(originalScan);
+            Assert((m.Target.Value-target).Length<.001 && (m.Answer.Jump-jump).Length<.001,"same route keeps reversal");
+            m.Rescan(new ScanResult{Position=originalScan.Position,Start=new P(600,100),End=new P(1100,110),DirectionKnown=true});
+            Assert(!m.Target.HasValue && m.A.Value.X==600,"different route resets");
+            m.Take(7,target);
+            m.Rescan(new ScanResult{Position=new Placement{Map=RoomMap.All[1],Side=1080}});
+            Assert(!m.Target.HasValue && !m.A.HasValue,"different map resets");
+            Random rnd = new Random(27);
+            for (int i=0;i<10000;i++)
+            {
+                double k=.015+rnd.NextDouble()*1.2;
+                double theta=rnd.NextDouble()*Math.PI*2;
+                Vector axis=new Vector(Math.Cos(theta),Math.Sin(theta));
+                P start=new P(rnd.Next(4000),rnd.Next(2000));
+                P end=start+axis*(20+rnd.Next(2000));
+                P mid=start+axis*(rnd.Next(4000)-2000);
+                double offset=rnd.NextDouble()*3000-1500;
+                P t=mid+new Vector(-axis.Y,axis.X)*(k*offset);
+                Result r=Result.Compute(start,end,t,k);
+                Assert((r.Closest-mid).Length<1e-7 && Near(r.MinMeters,Math.Abs(offset)),"perpendicular");
+                Assert(r.ReachesCircle==(Math.Abs(offset)<=800),"intersection");
+                Assert(Near((r.Jump-t).Length/k,Math.Max(800,Math.Abs(offset))),"radius");
+                Assert(Vector.Multiply(r.Jump-mid,axis)<1e-7,"entry");
+                Assert(Math.Abs(Vector.CrossProduct(r.Jump-start,axis))<1e-7,"on route");
+            }
+            Console.WriteLine("Geometry OK: "+checkedCount+" checks");
+        }
+        static void Save(FrameworkElement element,string file)
+        {
+            element.UpdateLayout();
+            RenderTargetBitmap bmp=new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth),(int)Math.Ceiling(element.ActualHeight),96,96,PixelFormats.Pbgra32);
+            bmp.Render(element);
+            PngBitmapEncoder encoder=new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bmp));
+            using (FileStream f=File.Create(file+".png")) encoder.Save(f);
+        }
+        static void Render(FrameworkElement e,int w,int h,string file)
+        {
+            e.Measure(new Size(w,h)); e.Arrange(new Rect(0,0,w,h)); Save(e,file);
+        }
+        static void Preview(MainPanel app)
+        {
+            FrameworkElement ui = (FrameworkElement)app.Home.Content;
+            app.Home.Content=null;
+            Border frame=new Border { Background=app.Home.Background,Resources=app.Home.Resources,Child=ui };
+            System.Windows.Documents.TextElement.SetForeground(frame,app.Home.Foreground);
+            System.Windows.Documents.TextElement.SetFontFamily(frame,app.Home.FontFamily);
+            System.Windows.Documents.TextElement.SetFontSize(frame,14);
+            Assert(app.Get<TextBlock>("Key5").Text=="F5" && app.Get<TextBlock>("Key6").Text=="F6" &&
+                app.Get<TextBlock>("Key7").Text=="F7","new shortcuts");
+            Render(frame,424,373,"home");
+            app.Get<Button>("More").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(app.Get<Grid>("Details").Visibility==Visibility.Visible,"more");
+            Render(frame,424,373,"more");
+            app.Get<Button>("Try").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Render(frame,424,373,"practice");
+            app.Get<Button>("EndDemo").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            app.Get<RadioButton>("Control").IsChecked=true;
+            app.Get<Button>("Back").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(app.Get<TextBlock>("Key7").Text=="Ctrl+F7" && app.Get<TextBlock>("Key18").Text=="Ctrl+Shift+F8","Ctrl labels");
+            Render(frame,424,373,"alternate");
+            frame.Child=null;
+            app.Home.Content=ui;
+        }
+        private static void ChartTests()
+        {
+            Flight m=new Flight();
+            Chart view=new Chart(m,false) { SourceWidth=1000,SourceHeight=650 };
+            Border panel=new Border { Child=view,Background=Ink.Color("#2F4B56") };
+            Render(panel,1000,650,"start");
+
+
+            m.Use(new ScanResult{Kilometre=260});
+            m.Take(Hotkey.Route,new P(159,510)); m.Take(Hotkey.Route,new P(896,150)); m.Take(Hotkey.Landing,new P(680,404));
+            view.Refresh(); Save(panel,"ready");
+            m.Take(Hotkey.Landing,new P(285,78)); view.Prefix="Ctrl+"; view.Refresh(); Save(panel,"miss");
+            m.Take(Hotkey.Landing,new P(49,539)); view.Refresh(); Save(panel,"outside");
+            m.Take(Hotkey.Landing,new P(159,510)); view.Refresh(); Save(panel,"overlap");
+        }
+        // Calibration fixture for the supplied 899 x 580 reference map.
+        private static void Sample(string path)
+        {
+            BitmapImage reference=new BitmapImage(new Uri(Path.GetFullPath(path)));
+            Assert(reference.PixelWidth==899 && reference.PixelHeight==580,"reference map dimensions");
+            Flight model=new Flight();
+            using(var b=new System.Drawing.Bitmap(path)) model.Use(MapScan.Read(b));
+            model.Take(Hotkey.Route,new P(66,376)); model.Take(Hotkey.Route,new P(804,115));
+            model.Take(Hotkey.Landing,new P(787,462));
+            Chart layer=new Chart(model,false) { SourceWidth=899,SourceHeight=580 };
+            Grid host=new Grid();
+            host.Children.Add(new Image { Source=reference, Stretch=Stretch.Fill });
+            host.Children.Add(layer);
+            Render(host,899,580,"sample");
+            Result r=model.Answer;
+            Assert(Near(r.RadiusPixels,608) && Near((r.Jump-model.Target.Value).Length,608),"sample grid");
+            Console.WriteLine("Sample jump: {0:F2} {1:F2}, minimum {2:F2} m",r.Jump.X,r.Jump.Y,r.MinMeters);
+        }
+        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(D point);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd,int message,IntPtr wp,IntPtr lp);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RectI r);
+        [StructLayout(LayoutKind.Sequential)] struct RectI { public int x0,y0,x1,y1; }
+        static void Pump()
+        {
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate {}));
+        }
+        static void Until(Func<bool> yes,string label)
+        {
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            while (!yes() && watch.ElapsedMilliseconds<3500)
+            { System.Threading.Thread.Sleep(15); Pump(); }
+            Assert(yes(),label);
+        }
+        static void Desktop(MainPanel app)
+        {
+            IntPtr before=GetForegroundWindow();
+            app.Home.ShowActivated=false; app.Home.ShowInTaskbar=false;
+            app.Home.WindowStartupLocation=WindowStartupLocation.Manual;
+            app.Home.Left=-8000; app.Home.Top=-8000;
+            app.Home.Show(); Pump();
+            Save((FrameworkElement)app.Home.Content,"live");
+            IntPtr h=new WindowInteropHelper(app.Home).Handle;
+            ShortcutSet probe=new ShortcutSet(h);
+            string bad=probe.Claim();
+            if(bad!=null)
+            {
+                probe.Ctrl=true; bad=probe.Claim();
+                app.Get<RadioButton>("Control").IsChecked=true;
+                Console.WriteLine("Testing Ctrl profile");
+            }
+            if (bad!=null) throw new Exception("Busy key "+bad);
+            probe.Release(false);
+            app.Get<Button>("Start").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump();
+            try
+            {
+                Overlay view=app.Layer;
+                Assert(view.IsVisible && app.Active,"visible and active");
+                int style=Native.GetWindowLong(view.Handle,Native.StyleIndex);
+                int needed=Native.Through|Native.NoActivate|Native.Tool|Native.Layered;
+                Assert((style&needed)==needed,"styles "+style.ToString("X"));
+                Assert(before==GetForegroundWindow(),"focus unchanged");
+                RectI bounds; GetWindowRect(view.Handle,out bounds);
+                Console.WriteLine("Overlay: "+(bounds.x1-bounds.x0)+"x"+(bounds.y1-bounds.y0)+" style="+style.ToString("X"));
+                Assert(bounds.x0==view.Area.Left && bounds.y0==view.Area.Top && bounds.x1==view.Area.Right && bounds.y1==view.Area.Bottom,"screen fit");
+                P canvasSize=view.PointToScreen(new P(view.Canvas.ActualWidth,view.Canvas.ActualHeight));
+                Assert(Math.Abs(canvasSize.X-bounds.x1)<2 && Math.Abs(canvasSize.Y-bounds.y1)<2,"canvas fit");
+                int x=view.Area.Left,y=view.Area.Top;
+                Assert(WindowFromPoint(new D(x+165,y+40))!=view.Handle,"click-through");
+                Assert(view.KeyWindow.IsVisible && WindowFromPoint(new D(x+50,y+40))==new WindowInteropHelper(view.KeyWindow).Handle,"scan target");
+                int calls=0;
+                Placement baseView=new Placement{Map=RoomMap.All[0],Side=2400};
+                Placement simulated=baseView;
+                view.Watch.Sample=delegate { return simulated; };
+                view.Capture=delegate { calls++; return new ScanResult{Kilometre=300,Start=new P(380,420),End=new P(240,180),DirectionKnown=true,Position=baseView}; };
+                view.ScanButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump();
+                Assert(calls==1 && app.State.A.Value.X==380 && app.State.Calibrated,"scan button");
+                SendMessage(h,Native.WmHotkey,new IntPtr(6),IntPtr.Zero);
+                Pump();
+                Assert(calls==2 && view.KeyWindow.IsVisible && app.State.Calibrated,"F6");
+                SendMessage(h,Native.WmHotkey,new IntPtr(7),IntPtr.Zero);
+                Assert(app.State.Target.HasValue && app.State.Answer!=null,"F7 selects landing");
+                Assert(Native.RegisterHotKey(h,95,probe.Ctrl?0x4002u:0x4000u,0x73),"F4 free during flight"); Native.UnregisterHotKey(h,95);
+                view.RouteKey(Hotkey.Route,new D(x+160,y+400)); view.RouteKey(Hotkey.Route,new D(x+750,y+400));
+                view.RouteKey(Hotkey.Landing,new D(x+500,y+400));
+                Assert(app.State.Answer.Jump==new P(260,400),"route on screen");
+                SendMessage(h,Native.WmHotkey,new IntPtr(18),IntPtr.Zero);
+                Assert(app.State.Answer.Jump==new P(740,400),"WM_HOTKEY reverse");
+                SendMessage(h,Native.WmHotkey,new IntPtr(9),IntPtr.Zero);
+                Assert(!view.IsVisible && !view.KeyWindow.IsVisible && app.Active,"hidden");
+                Assert(Native.RegisterHotKey(h,95,probe.Ctrl?0x4002u:0x4000u,0x73),"F4 free when hidden");
+                Native.UnregisterHotKey(h,95);
+                SendMessage(h,Native.WmHotkey,new IntPtr(9),IntPtr.Zero);
+                Until(()=>view.IsVisible && app.State.Answer!=null,"restore");
+                simulated=new Placement{Map=RoomMap.All[0],Side=4800,X=-450,Y=-300};
+                Until(()=>app.State.Scale>.5,"live zoom");
+                Assert((app.State.Target.Value-new P(550,500)).Length<.01,"target follows");
+                Assert((app.State.Answer.Jump-new P(1030,500)).Length<.01,"reversed jump follows");
+                var zoom=simulated;
+                bool panelOpen=true;
+                view.Watch.PanelSample=delegate { return panelOpen; };
+                simulated=null;
+                Until(()=>app.State.Reacquiring,"zoom transition");
+                var gap=System.Diagnostics.Stopwatch.StartNew();
+                Until(()=>gap.ElapsedMilliseconds>650,"long gap");
+                Assert(view.Watch.Running && app.State.Target.HasValue && app.State.Answer==null,"wait for terrain");
+                simulated=zoom;
+                Until(()=>app.State.Answer!=null,"reacquire same position");
+                Assert((app.State.Answer.Jump-new P(1030,500)).Length<.01,"preserve jump after dropout");
+                panelOpen=false;
+                simulated=null;
+                Until(()=>!view.IsVisible && !view.Watch.Running,"flight auto hide");
+                SendMessage(h,Native.WmHotkey,new IntPtr(9),IntPtr.Zero);
+                Until(()=>!view.IsVisible && !view.Watch.Running,"resume without map");
+                Assert(app.State.Target.HasValue && app.State.B.HasValue,"failed resume keeps records");
+                simulated=baseView;
+                SendMessage(h,Native.WmHotkey,new IntPtr(9),IntPtr.Zero);
+                Until(()=>view.IsVisible && app.State.Answer!=null,"reacquire flight");
+                bool mapOpen=true;
+                bool roomPanel=true;
+                app.Rooms.Watch.PanelSample=delegate { return roomPanel; };
+                app.Rooms.Watch.Sample=delegate(System.Drawing.Rectangle area,Placement old)
+                {
+                    return mapOpen ? new Placement{Map=RoomMap.All[0],Side=Math.Min(area.Width,area.Height)} : null;
+                };
+                SendMessage(h,Native.WmHotkey,new IntPtr(5),IntPtr.Zero);
+                Until(()=>app.Rooms.VisibleCount==15,"F5 / only room markers");
+                Assert(!view.IsVisible && !view.KeyWindow.IsVisible && app.Rooms.Running,"no background when mapping");
+                Assert(GetForegroundWindow()==before,"pins do not steal focus");
+                mapOpen=false;
+                Until(()=>app.Rooms.VisibleCount==0,"hide misplaced pins");
+                gap.Restart();
+                Until(()=>gap.ElapsedMilliseconds>650,"long room gap");
+                Assert(app.Rooms.Running,"wait for room terrain");
+                mapOpen=true;
+                Until(()=>app.Rooms.VisibleCount==15,"room restore without hotkey");
+                roomPanel=false; mapOpen=false;
+                Until(()=>!app.Rooms.Running,"map auto close");
+                Assert(app.Rooms.VisibleCount==0 && !view.IsVisible,"closed map clear");
+                mapOpen=true;
+                SendMessage(h,Native.WmHotkey,new IntPtr(5),IntPtr.Zero);
+                Until(()=>app.Rooms.VisibleCount==15,"second map");
+                SendMessage(h,Native.WmHotkey,new IntPtr(5),IntPtr.Zero);
+                Assert(!app.Rooms.Running && app.Rooms.VisibleCount==0,"manual close rooms");
+                SendMessage(h,Native.WmHotkey,new IntPtr(9),IntPtr.Zero);
+                Until(()=>view.IsVisible && view.KeyWindow.IsVisible && app.State.Answer!=null,"restore after rooms");
+                Assert(app.State.Answer.Jump==new P(740,400),"switching rooms keeps records");
+                SendMessage(h,Native.WmHotkey,new IntPtr(10),IntPtr.Zero);
+                Assert(app.State.Calibrated && app.State.Answer==null,"clear");
+                SendMessage(h,Native.WmHotkey,new IntPtr(5),IntPtr.Zero);
+                Until(()=>app.Rooms.VisibleCount==15,"rooms before direct scan");
+                SendMessage(h,Native.WmHotkey,new IntPtr(6),IntPtr.Zero);
+                Until(()=>!app.Rooms.Running && view.IsVisible && app.State.Calibrated && calls==3,"F5 to F6");
+                SendMessage(h,Native.WmHotkey,new IntPtr(9),IntPtr.Zero);
+                Assert(!view.IsVisible,"hidden before direct scan");
+                SendMessage(h,Native.WmHotkey,new IntPtr(6),IntPtr.Zero);
+                Until(()=>view.IsVisible && app.State.Calibrated && calls==4,"F6 while hidden");
+                app.Home.WindowState=WindowState.Normal;
+                Pump();
+                Assert(!app.Active && !view.IsVisible,"pause");
+                Assert(probe.Claim()==null,"released all");
+                probe.Release(false);
+                probe.Ctrl=true;
+                Assert(probe.Claim()==null,"alternative keys");
+                probe.Release(false);
+                Assert(Native.RegisterHotKey(h,96,0x4002,0x76),"claim Ctrl+F7 for conflict");
+                Assert(probe.Claim()=="Ctrl+F7","report conflicting key");
+                Native.UnregisterHotKey(h,96);
+                Assert(probe.Claim()==null,"recover after conflict");
+                probe.Release(false);
+                Console.WriteLine("Desktop integration OK");
+            }
+            finally { app.Home.Close(); }
+        }
+        static void ScanTests(string path)
+        {
+            Flight model=new Flight();
+            using(var b=new System.Drawing.Bitmap(path)) model.Use(MapScan.Read(b));
+            Assert(Near(model.Scale,.135) && model.View!=null && !model.Pending,"135 px grid");
+            Assert((model.A.Value-new P(813,937)).Length<3 && (model.B.Value-new P(736,129)).Length<3,"route orientation");
+            model.Take(Hotkey.Landing,new P(850,542));
+            Assert(model.Answer.ReachesCircle && Near((model.Answer.Jump-model.Target.Value).Length,108),"108 px radius");
+            BitmapImage reference=new BitmapImage(new Uri(Path.GetFullPath(path)));
+            Chart layer=new Chart(model,false) { SourceWidth=1920,SourceHeight=1080 };
+            Grid host=new Grid();
+            host.Children.Add(new Image { Source=reference, Stretch=Stretch.Fill }); host.Children.Add(layer);
+            Render(host,1920,1080,"automatic");
+            model.Use(new ScanResult{Start=new P(100,100),End=new P(600,600),Kilometre=200});
+            model.Take(Hotkey.Landing,new P(250,200));
+            Assert(model.Pending && model.Answer==null,"ambiguous direction withheld");
+            model.Take(Hotkey.Route,new P(120,120));
+            Assert(model.B.Value.X==100 && model.Answer!=null,"manual direction");
+            using(var empty=new System.Drawing.Bitmap(1280,720)) model.Use(MapScan.Read(empty));
+            Assert(!model.Calibrated && !model.A.HasValue && model.Answer==null,"do not retain stale geometry");
+            Console.WriteLine("Map scan OK");
+        }
+        static void RoomTests(string[] args)
+        {
+            var names=new []{"","fullA","fullB","zoomA","zoomB","zoomC","crop"};
+            double[] pitch={0,135,135,283.7,540,1080,760};
+            double[] ox={0,420,420,-197,-920,-3223,-3052},oy={0,0,0,-612,-1744,-6607,-3248};
+            int count=0;
+            foreach(RoomMap m in RoomMap.All) count+=m.Rooms.Count;
+            Assert(count==87 && RoomMap.All.Length==7,"atlas count");
+            Placement previous=null;
+            for(int i=1;i<args.Length;i++)
+            {
+                using(var b=new System.Drawing.Bitmap(args[i]))
+                {
+                    ScanResult flight=MapScan.Read(b);
+                    var found=new MapScan(b,true).Locate(previous);
+                    Assert(found!=null && found.Map.Id=="erangel","track image "+i);
+                    var cold=new MapScan(b,true);
+                    Assert(cold.Locate(null).Map==found.Map,"cold start");
+                    if(i<6) Assert(cold.MapPanelVisible(),"map panel "+i);
+                    double screenX=found.X+(b.Width-b.Height)/2;
+                    Console.WriteLine("{0}: {1} grid={2:F2} origin={3:F2},{4:F2} score={5:F3}",names[i],found.Map.Id,flight.Kilometre,screenX,found.Y,found.Score);
+                    Assert(Math.Abs(flight.Kilometre-pitch[i])<2,"pitch "+i);
+                    Assert(Math.Abs(screenX-ox[i])<10 && Math.Abs(found.Y-oy[i])<10,"origin "+i);
+                    if(i<=3) Assert(flight.DirectionKnown && flight.Start.Value.X>flight.End.Value.X,"direction "+i);
+                    else Assert(!flight.HasLine,"avoid false line "+i);
+                    previous=found;
+                    var pins=RoomMode.InView(found,b.Width,b.Height);
+                    Console.WriteLine("visible pins "+pins.Count+" "+string.Join(" ",pins.ConvertAll(p=>string.Format("({0:F0},{1:F0})",p.X,p.Y))));
+                    if(i<=2) Assert(pins.Count==15,"all 15");
+                    if(i==6) continue;
+                    Grid host=new Grid();
+                    host.Children.Add(new Image {Source=new BitmapImage(new Uri(Path.GetFullPath(args[i]))),Stretch=Stretch.Fill});
+                    Canvas sheet=new Canvas();
+                    foreach(P point in pins)
+                    {
+                        var pin=new PinVisual{Width=24,Height=24};
+                        Canvas.SetLeft(pin,Math.Round(point.X)-12); Canvas.SetTop(pin,Math.Round(point.Y)-12);
+                        sheet.Children.Add(pin);
+                    }
+                    host.Children.Add(sheet); Render(host,b.Width,b.Height,"rooms-"+names[i]);
+                }
+            }
+            using (var black=new System.Drawing.Bitmap(1000,1000))
+            {
+                var closed=new MapScan(black,true);
+                Assert(closed.Locate(previous)==null && !closed.MapPanelVisible(),"map exit");
+            }
+        }
+        private static void FollowTests(string[] args)
+        {
+            var frames=new System.Collections.Generic.List<System.Drawing.Bitmap>();
+            Flight flight=new Flight();
+            for(int i=1;i<args.Length;i++)
+            {
+                using(var image=new System.Drawing.Bitmap(args[i]))
+                {
+                    frames.Add(image.Clone(new System.Drawing.Rectangle(420,0,1080,1080),System.Drawing.Imaging.PixelFormat.Format32bppRgb));
+                    if(i==1) flight.Use(MapScan.Read(image));
+                }
+            }
+            Assert(flight.View!=null && flight.Answer==null && !flight.Pending,"flight source");
+            flight.Take(Hotkey.Landing,new P(810,695));
+            P a=flight.A.Value,b=flight.B.Value,t=flight.Target.Value,jump=flight.Answer.Jump;
+            double minimum=flight.Answer.MinMeters;
+            var reader=new MapScan(frames[0],true);
+            for(int i=0;i<frames.Count;i++)
+            {
+                reader.ReadPixels(frames[i]);
+                Placement view=reader.Locate(flight.View);
+                Assert(flight.Follow(view),"location "+i);
+                Assert(Near(minimum,flight.Answer.MinMeters),"physical minimum");
+                Assert(Near(flight.Answer.RadiusPixels,view.Side/10),"circle size");
+                P jumpGuess=view.Pin(new P((jump.X-420)/1080,jump.Y/1080))+new Vector(420,0);
+                Assert((flight.Answer.Jump-jumpGuess).Length<.0001,"jump anchored "+i);
+                if(i>1) continue;
+                using(var reference=new System.Drawing.Bitmap(args[i+1]))
+                {
+                    ScanResult seen=MapScan.Read(reference);
+                    Vector line=flight.B.Value-flight.A.Value; line.Normalize();
+                    double error=Math.Max(Math.Abs(Vector.CrossProduct(seen.Start.Value-flight.A.Value,line)),
+                        Math.Abs(Vector.CrossProduct(seen.End.Value-flight.A.Value,line)));
+                    Console.WriteLine("Grid {0:F2}px, measured route deviation {1:F2}px",view.Side/8,error);
+                    Assert(error<2.8 && Vector.Multiply(line,seen.End.Value-seen.Start.Value)>0,"line follows direction");
+                }
+                Grid host=new Grid();
+                host.Children.Add(new Image{Source=new BitmapImage(new Uri(Path.GetFullPath(args[i+1]))),Stretch=Stretch.Fill});
+                host.Children.Add(new Chart(flight,false){SourceWidth=1920,SourceHeight=1080});
+                Render(host,1920,1080,"follow-"+i);
+            }
+            reader.ReadPixels(frames[0]); flight.Follow(reader.Locate(flight.View));
+            Assert((flight.A.Value-a).Length<.001 && (flight.B.Value-b).Length<.001 && (flight.Target.Value-t).Length<.001,"return without drift");
+            // Positions of A and B read off the old overlay in the user's final example.
+            Flight regression=new Flight();
+            regression.Use(new ScanResult{Position=flight.View,Offset=new Vector(420,0),DirectionKnown=true,
+                Start=new P(1096,96),End=new P(820,905)});
+            using(var screenshot=new System.Drawing.Bitmap(args[args.Length-1]))
+            {
+                var observedLine=MapScan.Read(screenshot);
+                Assert(observedLine.HasLine && regression.Follow(observedLine.Position),"zoomed example");
+                Vector v=regression.B.Value-regression.A.Value; v.Normalize();
+                double err=Math.Max(Math.Abs(Vector.CrossProduct(observedLine.Start.Value-regression.A.Value,v)),
+                    Math.Abs(Vector.CrossProduct(observedLine.End.Value-regression.A.Value,v)));
+                Console.WriteLine("New user screenshot: max perpendicular separation {0:F2}px",err);
+                Assert(err<3.5,"old A and B projected onto red route");
+            }
+            var watch=new MapWatch();
+            var loop=new DispatcherFrame();
+            int observed=0,reported=0;
+            var wall=new System.Diagnostics.Stopwatch();
+            var times=new System.Collections.Generic.List<double>();
+            watch.Sample=delegate(System.Drawing.Rectangle area,Placement prev)
+            {
+                var sw=System.Diagnostics.Stopwatch.StartNew();
+                reader.ReadPixels(frames[observed++%frames.Count]);
+                var current=reader.Locate(prev);
+                times.Add(sw.Elapsed.TotalMilliseconds);
+                return current;
+            };
+            watch.Changed=delegate(Placement found)
+            {
+                if(found!=null && flight.Follow(found)) reported++;
+                if(reported>=120 || observed>140) { watch.Stop(); loop.Continue=false; }
+            };
+            watch.Ended=delegate{ loop.Continue=false; };
+            wall.Start(); watch.Start(new System.Drawing.Rectangle(0,0,1920,1080),null);
+            Dispatcher.PushFrame(loop); wall.Stop(); watch.Stop();
+            times.Sort();
+            Console.WriteLine("{0} updates in {1:F2}s; test frames/s {2:F1}; CPU median {3:F1}ms p95 {4:F1}ms",reported,wall.Elapsed.TotalSeconds,reported/wall.Elapsed.TotalSeconds,times[times.Count/2],times[(int)(.95*times.Count)]);
+            foreach(var f in frames) f.Dispose();
+            Assert(reported==120,"replay finished");
+        }
+        [STAThread]
+        public static int Main(string[] args)
+        {
+            try
+            {
+                Program.Prepare();
+                MathTests();
+                Application application=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+                MainPanel app=new MainPanel();
+                application.MainWindow=app.Home;
+                if (args.Length==2 && args[0]=="--sample") { Sample(args[1]); app.Home.Close(); }
+                else if(args.Length==2 && args[0]=="--map") { ScanTests(args[1]); app.Home.Close(); }
+                else if(args.Length>1 && args[0]=="--sequence") { RoomTests(args); app.Home.Close(); }
+                else if(args.Length>1 && args[0]=="--follow") { FollowTests(args); app.Home.Close(); }
+                else if (args.Length==1 && args[0]=="--desktop") Desktop(app);
+                else { ChartTests(); Preview(app); app.Home.Close(); Console.WriteLine("UI previews OK"); }
+                application.Shutdown();
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine(e); return 1; }
+        }
+    }
+}
