@@ -1,4 +1,4 @@
-﻿param([switch]$Desktop,[switch]$Maps,[switch]$Replay)
+param([switch]$Desktop,[switch]$Maps,[switch]$Replay)
 $ErrorActionPreference='Stop'
 $project=Split-Path -Parent $PSScriptRoot
 $src=Join-Path $project 'src'
@@ -20,6 +20,10 @@ try {
     Invoke-CheckedProgram "$fx\csc.exe" ($refs+@('/out:Verify.exe',"$PSScriptRoot\Verify.cs"))
     Invoke-CheckedProgram '.\Verify.exe' @("$build\JumpLine.exe")
     Invoke-CheckedProgram '.\Checks.exe'
+    if((Get-FileHash '.\airport-curve.csv').Hash -ne (Get-FileHash "$PSScriptRoot\airport-4624.csv").Hash) {
+        throw 'Airport model differs from the 4624 baseline'
+    }
+    "Airport curve unchanged (401 distances)."
     if($Desktop) { Invoke-CheckedProgram '.\Checks.exe' @('--desktop') }
     if($Maps){
         Invoke-CheckedProgram '.\Checks.exe' @('--small',$frames)
@@ -30,7 +34,7 @@ try {
     }
     if($Replay){
         Copy-Item -LiteralPath "$PSScriptRoot\replay\play60.log" -Destination . -Force
-        $files=@('Bindings.cs','MapScan.cs','GridReader.cs','RouteReader.cs','Landmarks.cs','Flight.cs','Chart.cs','MapWatch.cs','Capture.cs','Overlay.cs','RoomMode.cs')
+        $files=@('Bindings.cs','PlaneTracker.cs','PlaneWatch.cs','MapScan.cs','GridReader.cs','RouteReader.cs','Landmarks.cs','Flight.cs','Chart.cs','MapWatch.cs','Capture.cs','Overlay.cs','RoomMode.cs')
         Invoke-CheckedProgram "$fx\csc.exe" ($refs+@('/nowarn:0649','/out:ReplayTest.exe','/resource:Rooms.csv,Rooms.csv','/resource:Terrain.bin,Terrain.bin','/resource:SmallMaps.bin,SmallMaps.bin',"$PSScriptRoot\replay\ReplayTest.cs")+$files)
         Invoke-CheckedProgram '.\ReplayTest.exe'
     }

@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="航线尺   ·   JumpLine 1.2.3" Width="440" Height="458"
+        Title="航线尺   ·   JumpLine 1.3 机场校准版" Width="440" Height="458"
         WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize"
         Background="#F1F5FA" Foreground="#192332" FontSize="14"
         FontFamily="Microsoft YaHei UI" TextOptions.TextFormattingMode="Ideal"
@@ -81,8 +81,8 @@
     <Grid Width="380" Height="379" Margin="22,20">
       <Grid x:Name="Shortcuts">
         <Grid.RowDefinitions>
-          <RowDefinition Height="43"/><RowDefinition Height="17"/><RowDefinition Height="222"/>
-          <RowDefinition Height="18"/><RowDefinition Height="47"/><RowDefinition Height="32"/>
+          <RowDefinition Height="43"/><RowDefinition Height="11"/><RowDefinition Height="208"/>
+          <RowDefinition Height="38"/><RowDefinition Height="47"/><RowDefinition Height="32"/>
         </Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Border Background="#0067C0" CornerRadius="10" Height="40" Width="40">
@@ -126,8 +126,11 @@
             </Grid>
           </Grid>
         </Border>
+        <CheckBox x:Name="DynamicOpt" Grid.Row="3" IsChecked="True" VerticalAlignment="Center" Margin="6,2,0,0"
+                  FontSize="13.5" FontWeight="DemiBold" Foreground="#005B8F"
+                  Content="动态推荐跳点（机场直飞模型 · 关图倒计时）"/>
         <Button x:Name="Start" Grid.Row="4" Background="#0067C0" Foreground="White" FontWeight="DemiBold" FontSize="16" IsDefault="True" Content="开启悬浮"/>
-        <TextBlock Grid.Row="5" x:Name="Status" Text="F9 唤回或隐藏 · 开启后后台待命 · 任务栏返回" HorizontalAlignment="Center" VerticalAlignment="Bottom" Foreground="{StaticResource Muted}" FontSize="12.5"/>
+        <TextBlock Grid.Row="5" x:Name="Status" Text="{}{0} 唤回或隐藏 · 在 PUBG 大地图按 {1} 识图" HorizontalAlignment="Center" VerticalAlignment="Bottom" Foreground="{StaticResource Muted}" FontSize="12.5"/>
       </Grid>
       <Grid x:Name="Details" Visibility="Collapsed">
         <Grid.RowDefinitions><RowDefinition Height="39"/><RowDefinition Height="53"/><RowDefinition Height="222"/><RowDefinition Height="65"/></Grid.RowDefinitions>

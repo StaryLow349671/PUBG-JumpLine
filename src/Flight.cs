@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Windows;
 using System.Collections.Generic;
 
@@ -8,13 +8,84 @@ namespace JumpLine
     {
         internal const int DefaultRadius = 800, FallbackRadius = 1200;
         private const double Epsilon = 1e-7;
+        // Original distance curve outside the airport calibration interval.
+        private static readonly double[] OptD = { 0, 200, 400, 560, 650, 750, 800, 900, 1000, 1100, 1200 };
+        private static readonly double[] OptR = { 825, 835, 855, 875, 890, 900, 900, 1000, 1115, 1200, 1200 };
         internal int Radius;
+        private const int AirportCruiseKmh = 198;
+        internal int CruiseKmh;
+        internal bool IsOptimal;
         internal Point Closest, Jump;
         internal double MinMeters, RadiusPixels;
         internal bool ReachesCircle;
         internal bool Tangent { get { return Math.Abs(MinMeters - Radius) <= Epsilon; } }
-        internal string Caption { get { return !ReachesCircle ? "最近点" : Tangent ? "相切跳点" : "首次到达"; } }
+        internal string Caption { get { return !ReachesCircle ? "最近点" : IsOptimal ? "推荐跳点" : Tangent ? "相切跳点" : "首次到达"; } }
         internal string JumpText { get { return ReachesCircle ? Radius+" m" : Meters(MinMeters); } }
+        internal double AngleDeg { get { return Radius <= 0 ? 0 : Math.Asin(Math.Min(1, MinMeters / Radius)) * 180.0 / Math.PI; } }
+        // jump4/simulate.py, roof=12 m, turn=False. Integrating the fixed control
+        // schedule once gives these components in the target-aligned frame.
+        // The inherited velocity stays on the aircraft axis as the bearing changes.
+        private const double Drift = 27.37977498351, Forward = 866.28909995133, Lateral = -17.70980214896;
+        internal static int AirportRadius(double d)
+        {
+            double best = double.PositiveInfinity;
+            int radius = 0;
+            for (int r = 830; r <= 930; r++)
+            {
+                if (r < d) continue;
+                double sin = d/r;
+                double along = Forward + Drift*Math.Sqrt(1-sin*sin) - r;
+                double across = Lateral + Drift*sin;
+                double err = along*along + across*across;
+                if (err < best) { best=err; radius=r; }
+            }
+            return radius;
+        }
+        private static double AirportWeight(double d)
+        {
+            // Blend only around the two observed airport bearings.
+            return Math.Max(0, Math.Min(1, Math.Min((d-400)/140, (800-d)/150)));
+        }
+        internal static int OptimalRadius(double d)
+        {
+            if (d <= 0) return (int)OptR[0];
+            if (d >= OptD[OptD.Length - 1]) return (int)OptR[OptR.Length - 1];
+            for (int i = 0; i < OptD.Length - 1; i++)
+            {
+                if (d <= OptD[i + 1])
+                {
+                    double f = (d - OptD[i]) / (OptD[i + 1] - OptD[i]);
+                    double r = OptR[i] + f * (OptR[i + 1] - OptR[i]);
+                    double weight = AirportWeight(d);
+                    if (weight>0)
+                        return (int)Math.Round(r + weight*(AirportRadius(d)-r), MidpointRounding.AwayFromZero);
+                    int rounded = (int)Math.Round(r / 5.0) * 5;
+                    return Math.Max((int)Math.Ceiling(d), Math.Min(FallbackRadius, rounded));
+                }
+            }
+            return FallbackRadius;
+        }
+        internal static string CruiseHint(int kmh)
+        {
+            return kmh==AirportCruiseKmh ? "197–200 km/h · 高度约 340 m 压头 · 开伞直飞" :
+                "巡航 ~"+kmh+" km/h · 250m 前压满冲伞";
+        }
+        internal static int RecommendedCruiseKmh(int radius)
+        {
+            return radius <= 905 ? 197 : radius <= 1040 ? 180 : 160;
+        }
+        internal static Result ComputeOptimal(Point a, Point b, Point target, double pixelsPerMeter, int baseRadius = DefaultRadius)
+        {
+            if (baseRadius != DefaultRadius)
+                return Compute(a, b, target, pixelsPerMeter, baseRadius, false);
+            Result probe = Compute(a, b, target, pixelsPerMeter, FallbackRadius, false);
+            if (!probe.ReachesCircle) return probe;
+            int optR = OptimalRadius(probe.MinMeters);
+            Result res = Compute(a, b, target, pixelsPerMeter, optR, false);
+            res.IsOptimal = true;
+            res.CruiseKmh = AirportWeight(probe.MinMeters)>=1-1e-8 ? AirportCruiseKmh : RecommendedCruiseKmh(optR);
+            return res;
+        }
         internal string Meters(double value)
         {
             // Preserve which side of the threshold a rounded minimum falls on.
@@ -26,7 +97,7 @@ namespace JumpLine
         }
 
         // A and B specify an oriented line. They are not limits of the flight.
-        internal static Result Compute(Point a, Point b, Point target, double pixelsPerMeter, int radius=DefaultRadius)
+        internal static Result Compute(Point a, Point b, Point target, double pixelsPerMeter, int radius=DefaultRadius,bool fallback=true)
         {
             Vector u = b - a;
             if (u.Length < 1e-6 || !(pixelsPerMeter > 0) || double.IsInfinity(pixelsPerMeter))
@@ -36,7 +107,7 @@ namespace JumpLine
             double d = (target - closest).Length / pixelsPerMeter;
             // Prefer the 800 m entry even though the plane crosses 1200 m earlier.
             // Karakin uses only its own 600 m circle.
-            if (radius==DefaultRadius && d>DefaultRadius+Epsilon) radius=FallbackRadius;
+            if (fallback && radius==DefaultRadius && d>DefaultRadius+Epsilon) radius=FallbackRadius;
             bool hit = d <= radius + Epsilon;
             double back = hit ? Math.Sqrt(Math.Max(0, (radius - d) * (radius + d))) : 0;
             if (Math.Abs(d - radius) <= Epsilon) back = 0;
@@ -47,6 +118,20 @@ namespace JumpLine
 
     internal sealed class Flight
     {
+        internal readonly PlaneTracker Plane=new PlaneTracker();
+        internal bool DynamicOptimal;
+        internal Point Coordinates(Point p)
+        {
+            if(View==null) return p;
+            Point q=ToMap(p).Value;
+            return new Point(q.X*View.Map.Cells*1000,q.Y*View.Map.Cells*1000);
+        }
+        internal Point? ScreenFromMapMeters(Point mapMeters)
+        {
+            if(View==null) return null;
+            double m=View.Map.Cells*1000.0;
+            return ToScreen(new Point(mapMeters.X/m,mapMeters.Y/m));
+        }
         internal Point? A,B,Target;
         internal double Scale;
         internal string Error;
@@ -121,6 +206,7 @@ namespace JumpLine
             if(!SameLine(result)) return;
             A=result.Start; B=result.End; Pending=false; Error=null;
             Remember();
+            Plane.Sync(this);
         }
         internal void Rescan(ScanResult result)
         {
@@ -152,6 +238,7 @@ namespace JumpLine
                     {
                         A=result.Start; B=result.End; Pending=!result.DirectionKnown;
                         Remember();
+                        Plane.Sync(this);
                         return;
                     }
                 }
@@ -176,6 +263,7 @@ namespace JumpLine
                 Scale=View.Side/(View.Map.Cells*1000.0);
                 Remember();
             }
+            Plane.Sync(this);
         }
         internal bool Follow(Placement view)
         {
@@ -193,12 +281,14 @@ namespace JumpLine
         {
             get
             {
-                return !Pending && !Reacquiring && Calibrated && A.HasValue && B.HasValue && Target.HasValue
-                    ? Result.Compute(A.Value,B.Value,Target.Value,Scale,BaseRadius) : null;
+                if(Pending || Reacquiring || !Calibrated || !A.HasValue || !B.HasValue || !Target.HasValue) return null;
+                return DynamicOptimal ? Result.ComputeOptimal(A.Value,B.Value,Target.Value,Scale,BaseRadius)
+                    : Result.Compute(A.Value,B.Value,Target.Value,Scale,BaseRadius);
             }
         }
         internal void Reset()
         {
+            Plane.Reset();
             waypoints.Clear();
             A=B=Target=first=second=landing=null;
             Pending=Scanned=WhiteGrid=Reacquiring=false;
@@ -216,7 +306,7 @@ namespace JumpLine
             if(key==Hotkey.Clear)
             {
                 A=B=Target=null; Pending=false;
-                Remember(); return;
+                Remember(); Plane.Sync(this); return;
             }
             if(!Calibrated) { Error="请先识别地图"; return; }
             if(Reacquiring) { Error="请稍候，正在重新定位"; return; }
@@ -246,6 +336,7 @@ namespace JumpLine
                 Point? start=A; A=B; B=start;
             }
             Remember();
+            Plane.Sync(this);
         }
     }
 }

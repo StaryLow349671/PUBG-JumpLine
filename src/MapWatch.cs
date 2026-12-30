@@ -50,6 +50,8 @@ namespace JumpLine
             private int index;
             private double previousStart=-1000;
             private Task<Bitmap> pending;
+            private double captured;
+            internal double FrameTime { get; private set; }
 
             internal CapturePair(int x,int y,int side,Func<bool> active)
             {
@@ -72,6 +74,7 @@ namespace JumpLine
                 {
                     using(Graphics g=Graphics.FromImage(buffer))
                         g.CopyFromScreen(x,y,0,0,buffer.Size,System.Drawing.CopyPixelOperation.SourceCopy);
+                    captured=Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;
                     return buffer;
                 }
                 catch(ExternalException) { return null; }
@@ -80,6 +83,7 @@ namespace JumpLine
             {
                 Bitmap current=pending==null ? Capture(hz) : pending.GetAwaiter().GetResult();
                 if(!active()) return null;
+                FrameTime=captured;
                 pending=Task.Run(()=>Capture(hz));
                 return current;
             }
@@ -100,6 +104,7 @@ namespace JumpLine
         private volatile int generation;
         internal Func<Rectangle,Placement,Placement> Sample { get; set; }
         internal Func<bool> PanelSample { get; set; }
+        internal Action<Bitmap,Placement,double,Func<bool>> FrameReady;
         internal Action<Placement> Changed;
         internal Action Ended;
         internal bool Running { get; private set; }
@@ -116,13 +121,18 @@ namespace JumpLine
         internal void Stop() { generation++; Running=false; }
         private void Deliver(int ticket,Placement found,bool finish)
         {
-            if(ticket!=generation || dispatcher.HasShutdownStarted) return;
-            dispatcher.Invoke(DispatcherPriority.Render,new Action(delegate
+            if(ticket!=generation || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished) return;
+            try
             {
-                if(ticket!=generation) return;
-                if(finish) { Stop(); if(Ended!=null) Ended(); }
-                else if(Changed!=null) Changed(found);
-            }));
+                dispatcher.Invoke(DispatcherPriority.Render,new Action(delegate
+                {
+                    if(ticket!=generation || dispatcher.HasShutdownStarted) return;
+                    if(finish) { Stop(); if(Ended!=null) Ended(); }
+                    else if(Changed!=null) Changed(found);
+                }));
+            }
+            catch(OperationCanceledException) { }
+            catch(InvalidOperationException) { }
         }
 
         private void Loop(Rectangle area,Placement last,IntPtr focus,int ticket,Func<Rectangle,Placement,Placement> sample)
@@ -137,13 +147,14 @@ namespace JumpLine
                 {
                     MapScan reader=null;
                     Stopwatch clock=Stopwatch.StartNew();
-                    long missingSince=-1,fastUntil=MotionHoldMs;
+                    long missingSince=-1,fastUntil=MotionHoldMs,nextPlaneMs=0;
                     bool first=true, waiting=false;
                     while(active())
                     {
                         double start=clock.Elapsed.TotalMilliseconds;
                         int hz=start<fastUntil ? MovingHz : QuietHz;
                         Placement found=null;
+                        Bitmap currentFrame=null;
                         bool mapOpen=false;
                         try
                         {
@@ -155,6 +166,7 @@ namespace JumpLine
                             else
                             {
                                 Bitmap buffer=frames.Next(hz);
+                                currentFrame=buffer;
                                 if(!active()) break;
                                 if(buffer!=null)
                                 {
@@ -168,6 +180,12 @@ namespace JumpLine
                         catch(System.ComponentModel.Win32Exception) { found=null; }
                         catch(ExternalException) { found=null; }
                         if(ticket!=generation || Foreground()!=focus) break;
+                        if(found!=null && currentFrame!=null && FrameReady!=null && clock.ElapsedMilliseconds>=nextPlaneMs)
+                        {
+                            nextPlaneMs=clock.ElapsedMilliseconds+220;
+                            try { FrameReady(currentFrame,found,frames.FrameTime,active); }
+                            catch(Exception error) { Trace.WriteLine(error.Message); }
+                        }
                         if(found==null)
                         {
                             if(!waiting) { waiting=true; Deliver(ticket,null,false); }
@@ -195,6 +213,7 @@ namespace JumpLine
             catch(Exception ex) { Trace.WriteLine(ex.Message); }
             finally
             {
+                PlaneScan.ReleaseBuffers();
                 if(ticket==generation && !dispatcher.HasShutdownStarted)
                 {
                     try { Deliver(ticket,null,true); }

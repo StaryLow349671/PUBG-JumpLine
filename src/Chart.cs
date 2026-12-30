@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
@@ -335,7 +335,7 @@ namespace JumpLine
             }
             if (r != null)
             {
-                string kind = r.ReachesCircle ? "跳点" : "最近点";
+                string kind = !r.ReachesCircle ? "最近点" : r.IsOptimal ? "推荐" : "跳点";
                 if (off)
                 {
                     Vector arrow = j-marker; arrow.Normalize();
@@ -351,8 +351,25 @@ namespace JumpLine
                 }
             }
             if (Model.Target.HasValue && !Outside(target)) DrawLabel(dc,"落点",target,Ink.Gold,false);
+            PlaneTracker.Snapshot planeSnap = !Practice && Model.Plane!=null && Model.Plane.HasTargets ?
+                Model.Plane.Step(Model.Plane.Clock(), false) : null;
+            if(planeSnap!=null && planeSnap.Locked)
+            {
+                Point? pm=Model.ScreenFromMapMeters(planeSnap.PlaneMapMeters);
+                if(pm.HasValue)
+                {
+                    Point pp=Map(pm.Value);
+                    if(!Outside(pp))
+                    {
+                        dc.DrawEllipse(Ink.Under,new Pen(Ink.Dark,4),pp,9,9);
+                        dc.DrawEllipse(null,new Pen(Ink.Light,2.5),pp,9,9);
+                        dc.DrawEllipse(Ink.Blue,null,pp,3.5,3.5);
+                        DrawLabel(dc,"✈ "+Math.Round(planeSnap.SpeedMps).ToString("0")+" m/s",pp,Ink.Light,true);
+                    }
+                }
+            }
             DrawMeasurement(dc,measured);
-            if (!Practice) DrawHud(dc, r, off);
+            if (!Practice) DrawHud(dc, r, off, planeSnap);
         }
 
         private static readonly Brush PathColor=Ink.Color("#E4ACFF"), DirectColor=Ink.Color("#79F5FF");
@@ -379,6 +396,8 @@ namespace JumpLine
                 width=rulerWidth;
                 height=Model.MeasureCount==1 ? 101 : 125;
             }
+            if(!Practice && Model.DynamicOptimal && Model.Answer!=null && Model.Answer.IsOptimal) width=Math.Max(width,348);
+            if(!Practice && Model.Plane!=null && Model.Plane.HasTargets) {width=Math.Max(width,372); height+=23;}
             Rect first = Rect.Empty;
             for (int n=0;n<4;n++)
             {
@@ -390,7 +409,7 @@ namespace JumpLine
             }
             return first;
         }
-        private void DrawHud(DrawingContext dc,Result r,bool outside)
+        private void DrawHud(DrawingContext dc,Result r,bool outside,PlaneTracker.Snapshot planeSnap=null)
         {
             Rect box=hudRect;
             Brush grey=Ink.Color("#475565"), text=Ink.Color("#182332"),
@@ -427,13 +446,33 @@ namespace JumpLine
             }
             else
             {
-                status=(r.ReachesCircle ? "跳点 "+r.JumpText+"   ·   最近 "+r.Meters(r.MinMeters) :
-                    "最近点 "+r.JumpText)+(outside ? "   ·   屏外" : "");
+                if(r.ReachesCircle && r.IsOptimal)
+                    status="推荐 "+r.JumpText+" · 垂距 "+r.Meters(r.MinMeters)+" · "+r.AngleDeg.ToString("0")+"° · ~"+r.CruiseKmh+"km/h"+(outside ? " · 屏外" : "");
+                else
+                    status=(r.ReachesCircle ? "跳点 "+r.JumpText+"   ·   最近 "+r.Meters(r.MinMeters) :
+                        "最近点 "+r.JumpText)+(outside ? "   ·   屏外" : "");
                 accent=r.ReachesCircle ? green : orange;
             }
             FormattedText line=Ink.Text(status,accent,13.5,true);
             if(line.Width>box.Width-26) line=Ink.Text(status,accent,12,false);
             dc.DrawText(line,new Point(x,y+36));
+            if(planeSnap!=null && planeSnap.HasTargets)
+            {
+                string pText;
+                Brush pColor=Ink.Color("#00569F");
+                string singleName=planeSnap.SingleOptimal ? "推荐 "+planeSnap.SingleRadius+"m" : planeSnap.SingleRadius+"m 跳点";
+                if(!planeSnap.Locked)
+                    pText="✈ 等待飞机 · "+singleName+" 倒计时";
+                else
+                {
+                    pText="✈ "+Math.Round(planeSnap.SpeedMps).ToString("0")+" m/s   "+singleName+" "+PlaneTracker.FormatEta(planeSnap.SingleEta);
+                    pColor=green;
+                }
+                FormattedText pl=Ink.Text(pText,pColor,12.5,true);
+                if(pl.Width>box.Width-26) pl=Ink.Text(pText,pColor,12*(box.Width-26)/pl.Width,false);
+                dc.DrawText(pl,new Point(x,y+60));
+                y+=23;
+            }
             if(Model.Reacquiring || Model.MeasureCount==0) return;
             if(Model.MeasureCount>1)
             {

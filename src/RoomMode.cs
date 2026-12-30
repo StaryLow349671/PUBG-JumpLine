@@ -129,8 +129,10 @@ namespace JumpLine
         }
         internal void Close()
         {
-            Ended=null; Stop();
-            foreach(RoomPin pin in pins) pin.Close();
+            Ended=null;
+            Watch.Stop();
+            HideFrom(0);
+            foreach(RoomPin pin in pins) { try { pin.Close(); } catch { } }
             pins.Clear();
         }
     }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Threading;
@@ -14,6 +14,12 @@ class Verify {
     var type = assembly.GetType("JumpLine.MainPanel");
     var panel = Activator.CreateInstance(type,true);
     var home = (Window) type.GetField("Home",opts).GetValue(panel);
+    if(home.FindName("TrialOpen")!=null || home.FindName("TrialPage")!=null ||
+       assembly.GetType("JumpLine.Trial")!=null) throw new Exception("Obsolete timer present");
+    Console.WriteLine("Dynamic jump enabled="+((System.Windows.Controls.CheckBox)home.FindName("DynamicOpt")).IsChecked);
+    Console.WriteLine("Scan/target/wake: "+((System.Windows.Controls.TextBlock)home.FindName("Key6")).Text+"/"+
+        ((System.Windows.Controls.TextBlock)home.FindName("Key7")).Text+"/"+
+        ((System.Windows.Controls.TextBlock)home.FindName("Key9")).Text);
     home.ShowActivated = false;
     home.ShowInTaskbar = false;
     home.WindowStartupLocation = WindowStartupLocation.Manual;

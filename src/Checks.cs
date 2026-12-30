@@ -243,6 +243,8 @@ namespace JumpLine
             Assert(app.Get<TextBlock>("Key5").Text=="F5" && app.Get<TextBlock>("Key6").Text=="F6" &&
                 app.Get<TextBlock>("Key7").Text=="F7","new shortcuts");
             Render(frame,424,419,"home");
+            Assert(app.Home.FindName("TrialOpen")==null && app.Home.FindName("TrialPage")==null &&
+                typeof(MainPanel).Assembly.GetType("JumpLine.Trial")==null,"ordinary mode only");
             Click(app,"EditKeys");
             Render(frame,424,419,"bindings");
             Click(app,"CancelEdit");
@@ -312,6 +314,231 @@ namespace JumpLine
             }
             finally { if(File.Exists(file)) File.Delete(file); }
         }
+        private static void HiddenKeys()
+        {
+            var p=new MainPanel(null);
+            IntPtr h=new WindowInteropHelper(p.Home).EnsureHandle();
+            try
+            {
+                var map=KeyMap.Preset(false);
+                foreach(int id in Hotkey.All) map.Assign(id,new Chord((uint)(0x41+id),7));
+                p.Keys.Bindings=map;
+                Assert(p.Keys.Claim()==null,"hidden normal keys");
+                p.Active=true;
+                p.GameWindow=h;
+                p.GameForeground=()=>IntPtr.Zero;
+                Assert(!Native.IsGame(h) && !Native.IsGame(IntPtr.Zero),"non-game windows rejected");
+                SendMessage(h,Native.WmHotkey,new IntPtr(Hotkey.Scan),IntPtr.Zero);
+                Assert(!p.Bar.IsVisible && !p.Layer.IsVisible && !p.MiniWatch.Running,"switch away hides game overlays");
+                Chord key=map[Hotkey.Scan];
+                Assert(Native.RegisterHotKey(h,200,0x4000u|key.Mods,key.KeyCode),"release on focus loss");
+                Native.UnregisterHotKey(h,200);
+            }
+            finally { p.Home.Close(); }
+        }
+        private static void PlaneTests()
+        {
+            var m=new Flight();
+            m.Plane.SoundEnabled=false;
+            var beeps=new System.Collections.Generic.List<string>();
+            m.Plane.OnBeep=(rad,sec)=>beeps.Add(rad+":"+sec);
+            double simT=0;
+            m.Plane.Clock=()=>simT;
+
+            var home=new Placement { Map=RoomMap.All[0], Side=1080 };
+            m.Use(new ScanResult { Position=home, Start=new P(135,540), End=new P(945,540), DirectionKnown=true });
+            // Target at map (5000m, 4500m) => perp=500m, 1200m jump around x=3909m (s=2909m), 800m jump around x=4375m (s=3375m)
+            P targetPx=home.Pin(new P(5000.0/8000.0, 4500.0/8000.0));
+            m.Take(Hotkey.Landing, targetPx);
+            Assert(m.Plane.HasTargets && !m.Plane.Locked,"normal mode armed");
+
+            // Feed 140 m/s samples with a glitch outlier in the middle
+            Assert(m.Plane.Observe(1.0, 1000, "小地图"),"s1");
+            Assert(m.Plane.Observe(2.0, 1140, "小地图"),"s2");
+            Assert(m.Plane.Observe(2.5, 1900, "小地图") || !m.Plane.Locked,"outlier resisted");
+            Assert(m.Plane.Observe(3.0, 1280, "小地图"),"s3");
+            Assert(m.Plane.Observe(4.0, 1420, "小地图"),"s4");
+            Assert(m.Plane.Locked && Math.Abs(m.Plane.SpeedMps-140.0)<2.0 && m.Plane.SourceLabel=="小地图","locked 140 m/s");
+
+            // Post-jump deceleration sample must be rejected without corrupting speed
+            Assert(!m.Plane.Observe(5.0, 1450, "小地图"),"reject post-jump slow sample");
+            Assert(Math.Abs(m.Plane.SpeedMps-140.0)<2.0,"speed preserved after rejection");
+
+            // Retargeting must preserve the lock and play exactly one sequence.
+            m.Take(Hotkey.Landing,targetPx);
+            Assert(m.Plane.Locked && m.Plane.SingleCue.Radius==800,"fixed target preserves lock");
+            Assert(m.Plane.Observe(5.0,1560,"大地图") && m.Plane.SourceLabel=="双源","dual source fusion");
+            double arrival=(m.Plane.SingleCue.TargetS-860)/140;
+            for(double t=5.1; t<=arrival+1.0; t+=0.1)
+            {
+                simT=t;
+                if(t-m.Plane.LastObservedTime>=.24) m.Plane.Observe(t,860+140*t,"小地图");
+                m.Plane.Step(simT,true);
+            }
+            Assert(String.Join(",",beeps)=="800:3,800:2,800:1,800:0","only fixed 800m cues");
+            var barView=new CountdownView { Data=m.Plane.Step(arrival-4.2,false) };
+            var sz=barView.DesiredBarSize();
+            Assert(sz.Height==34,"no additional line on fixed jump bar");
+            Render(barView,(int)sz.Width,(int)sz.Height,"countdown-bar");
+
+            // Different route resets tracking
+            m.Use(new ScanResult { Position=new Placement { Map=RoomMap.All[1], Side=1080 },
+                Start=new P(200,200), End=new P(800,700), DirectionKnown=true });
+            Assert(!m.Plane.Locked,"new map resets plane");
+
+            // Dynamic optimal jump curve & countdown bar verification
+            var opt=new Flight { DynamicOptimal=true };
+            opt.Plane.SoundEnabled=false;
+            var optBeeps=new System.Collections.Generic.List<string>();
+            opt.Plane.OnBeep=(rad,sec)=>optBeeps.Add(rad+":"+sec);
+            double ot=0; opt.Plane.Clock=()=>ot;
+            opt.Use(new ScanResult { Position=home, Start=new P(135,540), End=new P(945,540), DirectionKnown=true });
+            int prevR=0;
+            for(int d=0; d<=1200; d++)
+            {
+                int rOpt=Result.OptimalRadius(d);
+                Assert(rOpt>=d && rOpt<=1200 && (d==0 || Math.Abs(rOpt-prevR)<=5),"reachable and continuous d="+d);
+                prevR=rOpt;
+            }
+            Assert(Result.OptimalRadius(0)==825 && Result.OptimalRadius(400)==855 &&
+                Result.OptimalRadius(800)==900 && Result.OptimalRadius(1200)==1200,"outside airport band");
+            Assert(Result.OptimalRadius(540)==888 && Result.OptimalRadius(560)==888 &&
+                Result.OptimalRadius(579)==887 && Result.OptimalRadius(600)==886 && Result.OptimalRadius(650)==885,
+                "jump4 direct glide at 12m");
+            foreach(double scale in new[]{.135,.54,1.08})
+            foreach(int sign in new[]{-1,1})
+            {
+                var r=Result.ComputeOptimal(new P(0,0),new P(1000*scale,0),new P(1500*scale,sign*579*scale),scale);
+                Assert(r.Radius==887 && Math.Abs(r.Jump.X/scale-(1500-Math.Sqrt(887*887-579*579)))<.001,"scaled entry");
+            }
+            opt.Take(Hotkey.Landing, home.Pin(new P(5000.0/8000.0, (4000.0+579.0)/8000.0)));
+            Assert(opt.Answer.IsOptimal && opt.Answer.Radius==887 && opt.Answer.CruiseKmh==198,"airport 579m");
+            Assert(opt.Plane.SingleCue!=null && opt.Plane.SingleCue.IsOptimal && opt.Plane.SingleCue.Radius==887,"plane cue synced");
+            Assert(Math.Abs(opt.Plane.SingleCue.TargetS-(4000-Math.Sqrt(887*887-579*579)))<.001,"887m ETA geometry");
+            // Feed 140.5 m/s and check every countdown cue at the same map point.
+            Assert(opt.Plane.Observe(1.0, 500, "小地图"),"opt s1");
+            Assert(opt.Plane.Observe(2.0, 640.5, "小地图"),"opt s2");
+            Assert(opt.Plane.Observe(3.0, 781.0, "小地图"),"opt s3");
+            Assert(opt.Plane.Locked && Math.Abs(opt.Plane.SpeedMps-140.5)<1.0,"opt locked speed");
+            double arrOpt=(opt.Plane.SingleCue.TargetS-359.5)/140.5;
+            for(double t=3.1; t<=arrOpt+0.5; t+=0.1)
+            {
+                ot=t;
+                if(t-opt.Plane.LastObservedTime>=.24) opt.Plane.Observe(t,359.5+140.5*t,"小地图");
+                opt.Plane.Step(ot,true);
+            }
+            Assert(optBeeps.Contains("887:3") && optBeeps.Contains("887:2") && optBeeps.Contains("887:1") && optBeeps.Contains("887:0"),"887m optimal cues");
+
+            // Render optimal countdown bar & big-map chart previews
+            ot=arrOpt-4.2;
+            var optSnap=opt.Plane.Step(ot, false);
+            var optBar=new CountdownView { Data=optSnap };
+            var osz=optBar.DesiredBarSize();
+            Assert(osz.Height==54,"cruise hint retained");
+            Render(optBar,(int)osz.Width,(int)osz.Height,"optimal-bar");
+            Chart optChart=new Chart(opt,false) { SourceWidth=1080, SourceHeight=1080 };
+            var airportKeys=KeyMap.Preset(false);
+            airportKeys.Assign(Hotkey.Scan,new Chord(0x74,0));
+            airportKeys.Assign(Hotkey.Landing,new Chord(0x75,0));
+            optChart.Bindings=airportKeys;
+            Border optHost=new Border { Child=optChart, Background=Ink.Color("#2F4B56") };
+            Render(optHost,1000,650,"optimal-chart");
+
+            Assert(optSnap.SingleRadius==887 && optSnap.SingleCruiseKmh==198 && Math.Abs(optSnap.SingleEta-4.2)<.01,"bar data");
+            opt.DynamicOptimal=false;
+            opt.Plane.Sync(opt);
+            Assert(opt.Answer.Radius==800 && opt.Plane.SingleCue.Radius==800,"fixed entry still available");
+            opt.DynamicOptimal=true;
+            Console.WriteLine("Airport direct glide OK: d=579 R=887, 198 km/h, bar + cues + fixed");
+            // Beyond 1200m falls back to nearest; Karakin stays fixed 600m
+            opt.Take(Hotkey.Landing, home.Pin(new P(5000.0/8000.0, (4000.0+1350.0)/8000.0)));
+            Assert(!opt.Answer.ReachesCircle && !opt.Answer.IsOptimal,"beyond 1200 nearest");
+            var kar=Array.Find(RoomMap.All,map=>map.Id=="karakin");
+            opt.Use(new ScanResult { Position=new Placement{Map=kar,Side=1080}, Start=new P(100,540), End=new P(900,540), DirectionKnown=true });
+            opt.Take(Hotkey.Landing, new P(540,540+200*opt.Scale));
+            Assert(opt.Answer.Radius==600 && !opt.Answer.IsOptimal,"Karakin stays 600m");
+
+            Console.WriteLine("Plane tracker, dynamic optimal jump, single countdown and previews OK");
+        }
+        private static void PlaneVideoCheck(string framesRoot)
+        {
+            string seqDir=Path.Combine(framesRoot,"seq");
+            string bigDir=Path.Combine(framesRoot,"big");
+            var erangel=Array.Find(RoomMap.All,map=>map.Id=="erangel");
+            var tracker=new PlaneTracker { SoundEnabled=false };
+            // Ground-truth flight line on Erangel from the real 1080p recording (Ferry Pier -> Yasnaya)
+            var origin=new P(2417.6,5980.1);
+            var dir=new Vector(100.59,-98.26); dir.Normalize();
+            var flight=new Flight();
+            flight.Plane.SoundEnabled=false;
+            var full=new Placement { Map=erangel, Side=1080 };
+            P aPx=full.Pin(new P(origin.X/8000.0, origin.Y/8000.0));
+            P bPx=full.Pin(new P((origin.X+dir.X*4000)/8000.0, (origin.Y+dir.Y*4000)/8000.0));
+            flight.Use(new ScanResult { Position=full, Start=aPx, End=bPx, DirectionKnown=true });
+            // Target School (~4350m, 3450m)
+            flight.Take(Hotkey.Landing, full.Pin(new P(4350.0/8000.0, 3450.0/8000.0)));
+            tracker=flight.Plane;
+
+            int miniHits=0, postJumpHits=0;
+            for(int k=1;k<=24;k++)
+            {
+                string f=Path.Combine(seqDir,"f_"+k.ToString("00")+".png");
+                if(!File.Exists(f)) continue;
+                using(var bmp=new System.Drawing.Bitmap(f))
+                {
+                    double prior;
+                    double? pOpt=tracker.TryPrior(k,out prior) ? (double?)prior : null;
+                    var obs=PlaneScan.ReadMinimap(bmp,bmp.Height,erangel,tracker.OriginMeters,tracker.Direction,tracker.CachedMinimap,pOpt);
+                    if(obs!=null)
+                    {
+                        tracker.CachedMinimap=obs.MinimapBox;
+                        bool accepted=tracker.Observe(k,obs.S,obs.Source);
+                        if(k<=22) miniHits++;
+                        else if(accepted) postJumpHits++;
+                        Console.WriteLine("Video minimap t={0,2}s s={1:F1}m score={2:F3} box={3},{4},{5} locked={6} v={7:F1}",
+                            k,obs.S,obs.Score,obs.MinimapBox.X,obs.MinimapBox.Y,obs.MinimapBox.Width,tracker.Locked,tracker.SpeedMps);
+                    }
+                    else Console.WriteLine("Video minimap t={0,2}s miss/off-plane",k);
+                }
+            }
+            Assert(miniHits>=14,"minimap hits on real recording: "+miniHits);
+            Assert(postJumpHits==0,"post-jump frames rejected: "+postJumpHits);
+            Assert(tracker.Locked && tracker.SpeedMps>134 && tracker.SpeedMps<147,"real plane speed: "+tracker.SpeedMps);
+            Assert(tracker.FitRms<22.0,"real fit RMS: "+tracker.FitRms);
+
+            // Also test big-map plane detection on b_05 (16.25s) and b_09 (18.25s);
+            // note ffmpeg -vf fps=1 emits f_k at (k-0.5)s while -ss 14 -vf fps=2 emits b_j at 14+(j-0.5)/2.
+            int bigHits=0;
+            foreach(var item in new[]{ Tuple.Create("b_04.png",16.25), Tuple.Create("b_05.png",16.75), Tuple.Create("b_06.png",17.25), Tuple.Create("b_07.png",17.75), Tuple.Create("b_08.png",18.25) })
+            {
+                string f=Path.Combine(bigDir,item.Item1);
+                if(!File.Exists(f)) continue;
+                using(var bmp=new System.Drawing.Bitmap(f))
+                {
+                    Assert(!PlaneScan.HasLobbyCountdown(bmp),"no lobby during flight "+item.Item1);
+                    var scan=MapScan.Read(bmp);
+                    if(scan.Position!=null)
+                    {
+                        double predS, spd; P predMap;
+                        Assert(tracker.TryPredict(item.Item2,out predS,out spd,out predMap),"predict at "+item.Item1);
+                        var obs=PlaneScan.ReadBigMap(bmp,scan.Position,scan.Offset,tracker.OriginMeters,tracker.Direction,predS);
+                        if(obs!=null)
+                        {
+                            double diff=Math.Abs(obs.S-predS);
+                            Console.WriteLine("Video bigmap {0} (t={1:F2}s): s={2:F1}m vs pred={3:F1}m (diff={4:F1}m) score={5:F1}",
+                                item.Item1,item.Item2,obs.S,predS,diff,obs.Score);
+                            Assert(diff<35,"bigmap matches minimap trajectory within 35m: "+diff);
+                            bigHits++;
+                        }
+                        else Console.WriteLine("Video bigmap {0}: missed (pos={1}, side={2:F0})",item.Item1,scan.Position.Map.Id,scan.Position.Side);
+                    }
+                    else Console.WriteLine("Video bigmap {0}: map not located",item.Item1);
+                }
+            }
+            Assert(bigHits>=1,"bigmap real detection hits: "+bigHits);
+            Console.WriteLine("Real video plane verification OK: minimap={0} hits, bigmap={1} hits, v={2:F2} m/s, RMS={3:F1} m",
+                miniHits,bigHits,tracker.SpeedMps,tracker.FitRms);
+        }
         private static void ChartTests()
         {
             Flight m=new Flight();
@@ -376,6 +603,9 @@ namespace JumpLine
         static void Desktop(MainPanel app)
         {
             IntPtr before=GetForegroundWindow();
+            IntPtr focus=IntPtr.Zero;
+            app.GameForeground=()=>focus;
+            app.Get<CheckBox>("DynamicOpt").IsChecked=false;
             app.Home.ShowActivated=false; app.Home.ShowInTaskbar=false;
             app.Home.WindowStartupLocation=WindowStartupLocation.Manual;
             app.Home.Left=-8000; app.Home.Top=-8000;
@@ -397,14 +627,33 @@ namespace JumpLine
             try
             {
                 Overlay view=app.Layer;
+                Assert(!view.IsVisible && app.Active,"standby without fullscreen window");
+                SendMessage(h,Native.WmHotkey,new IntPtr(6),IntPtr.Zero);
+                Assert(!view.IsVisible && !view.KeyWindow.IsVisible,"desktop blocked");
+                focus=h;
+                view.Capture=delegate { return new ScanResult{Start=new P(20,20),End=new P(350,350)}; };
+                SendMessage(h,Native.WmHotkey,new IntPtr(6),IntPtr.Zero);
+                Assert(!view.IsVisible && !view.KeyWindow.IsVisible && !app.State.A.HasValue,"lobby false route rejected");
+                var firstMap=new Placement{Map=RoomMap.All[0],Side=2400};
+                view.Capture=delegate { return new ScanResult{Position=firstMap}; };
+                view.Watch.Sample=delegate { return firstMap; };
+                SendMessage(h,Native.WmHotkey,new IntPtr(6),IntPtr.Zero);
+                Pump();
                 Assert(view.IsVisible && app.Active,"visible and active");
+                app.Bar.UpdateBar(view.Area,0,new PlaneTracker.Snapshot());
+                Assert(app.Bar.IsVisible,"countdown shown before focus change");
+                focus=IntPtr.Zero;
+                Until(()=>!app.Bar.IsVisible && !view.IsVisible && !view.KeyWindow.IsVisible && !view.Watch.Running,"focus loss hides HUD");
+                focus=h;
+                SendMessage(h,Native.WmHotkey,new IntPtr(6),IntPtr.Zero);
+                Pump();
                 int style=Native.GetWindowLong(view.Handle,Native.StyleIndex);
                 int needed=Native.Through|Native.NoActivate|Native.Tool|Native.Layered;
                 Assert((style&needed)==needed,"styles "+style.ToString("X"));
                 Assert(before==GetForegroundWindow(),"focus unchanged");
                 RectI bounds; GetWindowRect(view.Handle,out bounds);
                 Console.WriteLine("Overlay: "+(bounds.x1-bounds.x0)+"x"+(bounds.y1-bounds.y0)+" style="+style.ToString("X"));
-                Assert(bounds.x0==view.Area.Left && bounds.y0==view.Area.Top && bounds.x1==view.Area.Right && bounds.y1==view.Area.Bottom,"screen fit");
+                Assert(bounds.x0==view.Area.Left && bounds.y0==view.Area.Top && bounds.x1==view.Area.Right && bounds.y1==view.Area.Bottom-1,"one pixel shell margin");
                 P canvasSize=view.PointToScreen(new P(view.Canvas.ActualWidth,view.Canvas.ActualHeight));
                 Assert(Math.Abs(canvasSize.X-bounds.x1)<2 && Math.Abs(canvasSize.Y-bounds.y1)<2,"canvas fit");
                 int x=view.Area.Left,y=view.Area.Top;
@@ -877,7 +1126,7 @@ namespace JumpLine
             Assert(f.MeasureCount==0 && !f.Target.HasValue,"different Karakin flight");
             Console.WriteLine("Small maps round trips OK");
         }
-        private static void VideoTest()
+        private static void VideoTest(bool lobby=false)
         {
             using(var input=new BinaryReader(Console.OpenStandardInput()))
             {
@@ -887,7 +1136,10 @@ namespace JumpLine
                 byte[] buffer=new byte[bytes];
                 var m=new Flight();
                 MapScan scan=null;
-                int total=0, lost=0, peak=0, recoveries=0;
+                int total=0, lost=0, peak=0, recoveries=0, gated=0, candidates=0, displayed=0, beeps=0;
+                m.Plane.SoundEnabled=false;
+                m.Plane.Clock=()=>0;
+                m.Plane.OnBeep=(r,n)=>beeps++;
                 bool returned=false;
                 double topZoom=0;
                 int peakScaleChecks=0;
@@ -911,6 +1163,30 @@ namespace JumpLine
                     else scan.ReadPixels(image);
                     Placement view=scan.Locate(m.View);
                     total++;
+                    if(lobby)
+                    {
+                        if(view==null) { lost++; continue; }
+                        if(!m.Plane.HasTargets)
+                        {
+                            var result=MapScan.Read(image);
+                            if(!result.HasLine || result.Position==null || !result.DirectionKnown) continue;
+                            m.Use(result);
+                            m.Take(Hotkey.Landing,result.Start.Value+(result.End.Value-result.Start.Value)*.7);
+                            Console.WriteLine("Lobby route at {0:F2}s {1} -> {2}",time,result.Start,result.End);
+                        }
+                        PlaneTracker.ScanContext context;
+                        Assert(m.Plane.BeginScan(time,out context),"preflight scan prematurely stopped");
+                        var raw=PlaneScan.ReadBigMap(image,view,new Vector(),context.Origin,context.Direction,context.Prior);
+                        if(raw!=null) candidates++;
+                        if(PlaneScan.HasLobbyCountdown(image))
+                        {
+                            gated++;
+                            m.Plane.LobbySeen(context,time);
+                        }
+                        else m.Plane.CommitScan(context,time,raw);
+                        if(m.Plane.Step(time,true).Locked) displayed++;
+                        continue;
+                    }
                     if(view==null)
                     {
                         lost++;
@@ -944,6 +1220,13 @@ namespace JumpLine
                     }
                     if(peak>0 && time>13 && view.Side==side) returned=true;
                 }
+                if(lobby)
+                {
+                    Console.WriteLine("Lobby clip: frames={0} located={1} HUD={2} raw={3} visible={4} sounds={5}",
+                        total,total-lost,gated,candidates,displayed,beeps);
+                    Assert(total>80 && gated>40 && displayed==0 && beeps==0,"preflight suppression");
+                    return;
+                }
                 Console.WriteLine("Video frames={0}, located={1}, withheld={2}, recoveries={3}, peak={4:F2}x, peak frames={5}, full return={6}, 500 / 700 m",total,total-lost,lost,recoveries,topZoom,peak,returned);
                 Console.WriteLine("Final grid 216 px/100m: {0} video checks within 2 m",peakScaleChecks);
                 Assert(peak>0 && returned && recoveries>0 && peakScaleChecks>0,"video coverage");
@@ -959,14 +1242,49 @@ namespace JumpLine
                 Application application=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
                 MainPanel app=new MainPanel(null);
                 application.MainWindow=app.Home;
-                if(args.Length==1 && args[0]=="--video") { VideoTest(); app.Home.Close(); }
+                if(args.Length==2 && args[0]=="--stability")
+                {
+                    StabilityChecks.Run(args[1]);
+                    app.Home.Close();
+                }
+                else if(args.Length==0 || (args.Length==1 && args[0]=="--offline-model"))
+                {
+                    MapScan.CheckRidgeTable();
+                    PlaneTests(); KeyTests(); ChartTests(); Preview(app);
+                    var localPanel=new MainPanel();
+                    Console.WriteLine("Local scan/target/wake: "+localPanel.Get<TextBlock>("Key6").Text+"/"+
+                        localPanel.Get<TextBlock>("Key7").Text+"/"+localPanel.Get<TextBlock>("Key9").Text);
+                    Assert(localPanel.State.DynamicOptimal,"airport on");
+                    localPanel.Home.Close();
+                    using(var output=new StreamWriter("airport-curve.csv"))
+                    {
+                        output.WriteLine("d,airport,display");
+                        for(int d=400;d<=800;d++) output.WriteLine(d+","+Result.AirportRadius(d)+","+Result.OptimalRadius(d));
+                    }
+                    app.Home.Close();
+                }
+                else if(args.Length>1 && args[0]=="--outside")
+                {
+                    for(int i=1;i<args.Length;i++)
+                    using(var b=new System.Drawing.Bitmap(args[i]))
+                    {
+                        var scan=MapScan.Read(b);
+                        Console.WriteLine("Outside frame {0}: terrain={1}, line={2}",i,scan.Position!=null,scan.HasLine);
+                        Assert(scan.Position==null,"no game map in lobby or desktop");
+                    }
+                    app.Home.Close();
+                }
+                else if(args.Length==1 && args[0]=="--lobby-video") { VideoTest(true); app.Home.Close(); }
+                else if(args.Length==1 && args[0]=="--video") { VideoTest(); app.Home.Close(); }
+                else if(args.Length==2 && args[0]=="--plane-video") { PlaneVideoCheck(args[1]); app.Home.Close(); }
                 else if (args.Length==2 && args[0]=="--sample") { Sample(args[1]); app.Home.Close(); }
                 else if(args.Length==2 && args[0]=="--small") { SmallMaps(args[1]); app.Home.Close(); }
                 else if(args.Length==2 && args[0]=="--map") { ScanTests(args[1]); app.Home.Close(); }
                 else if(args.Length>1 && args[0]=="--sequence") { RoomTests(args); app.Home.Close(); }
                 else if(args.Length>1 && args[0]=="--follow") { FollowTests(args); app.Home.Close(); }
                 else if (args.Length==1 && args[0]=="--desktop") Desktop(app);
-                else { MapScan.CheckRidgeTable(); KeyTests(); ChartTests(); Preview(app); app.Home.Close(); Console.WriteLine("UI previews OK"); }
+                else if(args.Length==1 && args[0]=="--hotkeys") { HiddenKeys(); app.Home.Close(); }
+                else throw new ArgumentException("Unknown check invocation");
                 application.Shutdown();
                 return 0;
             }
@@ -974,3 +1292,5 @@ namespace JumpLine
         }
     }
 }
+
+

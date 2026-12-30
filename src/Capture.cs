@@ -16,7 +16,7 @@ namespace JumpLine
         internal Func<Rectangle,ScanResult> Capture = ReadScreen;
         internal Window KeyWindow;
         internal Button ScanButton;
-        private bool capturing, posted, closed;
+        private bool capturing, posted, closed, keyClosed;
         private Rect lastButton=Rect.Empty;
         private static ScanResult ReadScreen(Rectangle area)
         {
@@ -31,15 +31,19 @@ namespace JumpLine
         }
         internal void Recognize(Rectangle area,bool directionOnly=false)
         {
-            if (closed || capturing) return;
+            if (closed || capturing || !CanShow()) return;
+            bool located=false;
             capturing=true;
             try
             {
                 Conceal();
                 SetMonitor(area);
                 ScanResult result=Capture(area);
+                // Lines alone also occur on the lobby and desktop. Require a terrain match.
+                if(!CanShow() || result.Position==null) return;
                 if(directionOnly) Canvas.Model.ConfirmDirection(result);
                 else Canvas.Model.Rescan(result);
+                located=true;
             }
             catch (Exception)
             {
@@ -49,15 +53,17 @@ namespace JumpLine
             finally
             {
                 capturing=false;
-                if (!closed) Present();
+                if(!closed && located && CanShow()) Present();
+                else if(!closed && TrackingClosed!=null) TrackingClosed();
             }
         }
         internal void Conceal()
         {
             Watch.Stop();
             if(Canvas.Model.View!=null) Canvas.Model.Reacquiring=true;
-            KeyWindow.Hide();
-            Hide();
+            if(closed) return;
+            if(!keyClosed && KeyWindow.IsVisible) KeyWindow.Hide();
+            if(IsVisible) Hide();
         }
         private void PrepareButton()
         {
@@ -79,11 +85,12 @@ namespace JumpLine
                 Native.SetWindowLong(handle,Native.StyleIndex,(ex|Native.Tool|Native.NoActivate)&~Native.Through);
                 HwndSource.FromHwnd(handle).AddHook(NoActivation);
             };
+            KeyWindow.Closed+=delegate { keyClosed=true; };
             ScanButton.Click+=delegate { if(IsVisible) Recognize(Area); };
             ScanButton.MouseEnter+=delegate { Canvas.Hover=true; Canvas.InvalidateVisual(); };
             ScanButton.MouseLeave+=delegate { Canvas.Hover=false; Canvas.InvalidateVisual(); };
             Canvas.ArrangeButton=QueuePlacement;
-            Closed+=delegate { closed=true; Watch.Stop(); KeyWindow.Close(); };
+            Closed+=delegate { closed=true; Watch.Stop(); if(!keyClosed) { try { KeyWindow.Close(); } catch { } } };
         }
         private IntPtr NoActivation(IntPtr h,int message,IntPtr wp,IntPtr lp,ref bool handled)
         {
@@ -97,7 +104,7 @@ namespace JumpLine
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(delegate
             {
                 posted=false;
-                if (closed || !IsVisible || capturing || !Canvas.IsLoaded || Canvas.ButtonBox.IsEmpty) return;
+                if (closed || keyClosed || !IsVisible || !CanShow() || capturing || !Canvas.IsLoaded || Canvas.ButtonBox.IsEmpty) return;
                 Point a=Canvas.PointToScreen(Canvas.ButtonBox.TopLeft);
                 Point b=Canvas.PointToScreen(Canvas.ButtonBox.BottomRight);
                 Rect box=new Rect(a,b);

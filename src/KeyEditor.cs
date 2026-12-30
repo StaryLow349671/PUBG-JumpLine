@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows;
@@ -18,9 +18,10 @@ namespace JumpLine
         private readonly Dictionary<int,Button> cells=new Dictionary<int,Button>();
         private const string EditHint="点击右侧键位，再按新键。支持 Ctrl、Alt、Shift 组合。";
 
-        private void SetupEditor(string path)
+        private void SetupEditor(string path,bool isolated)
         {
-            configFile=path;
+            configFile=isolated ? path+".experiment" : path;
+            if(File.Exists(configFile)) path=configFile;
             string mode; bool failed;
             customKeys=KeyMap.Load(path,out mode,out failed);
             Option(mode).IsChecked=true;
@@ -65,7 +66,7 @@ namespace JumpLine
             currentKeys=mode=="Custom" ? customKeys : KeyMap.Preset(mode=="Control");
             foreach(int id in Hotkey.All) Text("Key"+id).Text=currentKeys.Label(id);
             Layer.Canvas.Bindings=currentKeys;
-            Text("Status").Text=initial.Replace("F9",currentKeys.Label(Hotkey.Toggle));
+            Text("Status").Text=string.Format(initial,currentKeys.Label(Hotkey.Toggle),currentKeys.Label(Hotkey.Scan));
             ArmWake();
         }
         private bool Persist(KeyMap map,string mode)
@@ -139,7 +140,7 @@ namespace JumpLine
         private void SaveEditor()
         {
             if(recording!=0) { Warn("请先按下新键，或按 Esc 取消录入。"); return; }
-            // Test the entire profile while paused. Never retain a trial registration.
+            // Test the entire profile while paused. Release the temporary registrations immediately.
             if(Keys!=null)
             {
                 var probe=new ShortcutSet(new WindowInteropHelper(Home).Handle){Bindings=draft};
