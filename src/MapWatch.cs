@@ -10,10 +10,13 @@ using Graphics=System.Drawing.Graphics;
 
 namespace JumpLine
 {
-    // One acquisition loop per active mode. No queued frames: the next capture starts only
-    // once the preceding observation has been consumed on the WPF dispatcher.
-    internal sealed class MapWatch
+    // One follow loop per active mode. At most one capture can be ahead of the
+    // reader, and only the current generation may publish a placement.
+    internal sealed partial class MapWatch
     {
+        internal const int MovingHz=120, QuietHz=60;
+        private const int MotionHoldMs=350;
+
         // A per-loop timer avoids rounding every short sleep to a full scheduler tick.
         // It does not change the timer resolution of the rest of Windows.
         private sealed class FramePacer : IDisposable
@@ -34,6 +37,63 @@ namespace JumpLine
             }
             public void Dispose() { if(timer!=IntPtr.Zero) CloseHandle(timer); }
         }
+        // CopyFromScreen can block for most of a display refresh. Start the
+        // next copy while locating the current frame, with separate surfaces.
+        // A slow reader never builds up a queue of stale images.
+        private sealed class CapturePair : IDisposable
+        {
+            private readonly Bitmap[] buffers=new Bitmap[2];
+            private readonly FramePacer pace=new FramePacer();
+            private readonly Stopwatch clock=Stopwatch.StartNew();
+            private readonly Func<bool> active;
+            private readonly int x,y;
+            private int index;
+            private double previousStart=-1000;
+            private Task<Bitmap> pending;
+
+            internal CapturePair(int x,int y,int side,Func<bool> active)
+            {
+                this.x=x; this.y=y; this.active=active;
+                try
+                {
+                    for(int i=0;i<buffers.Length;i++)
+                        buffers[i]=new Bitmap(side,side,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+                }
+                catch { Dispose(); throw; }
+            }
+            private Bitmap Capture(int hz)
+            {
+                pace.Wait(1000.0/hz-(clock.Elapsed.TotalMilliseconds-previousStart));
+                if(!active()) return null;
+                previousStart=clock.Elapsed.TotalMilliseconds;
+                Bitmap buffer=buffers[index];
+                index=1-index;
+                try
+                {
+                    using(Graphics g=Graphics.FromImage(buffer))
+                        g.CopyFromScreen(x,y,0,0,buffer.Size,System.Drawing.CopyPixelOperation.SourceCopy);
+                    return buffer;
+                }
+                catch(ExternalException) { return null; }
+            }
+            internal Bitmap Next(int hz)
+            {
+                Bitmap current=pending==null ? Capture(hz) : pending.GetAwaiter().GetResult();
+                if(!active()) return null;
+                pending=Task.Run(()=>Capture(hz));
+                return current;
+            }
+            public void Dispose()
+            {
+                try { if(pending!=null) pending.GetAwaiter().GetResult(); }
+                finally
+                {
+                    foreach(Bitmap b in buffers) if(b!=null) b.Dispose();
+                    pace.Dispose();
+                }
+            }
+        }
+
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         internal Func<IntPtr> Foreground=GetForegroundWindow;
         private readonly Dispatcher dispatcher=Dispatcher.CurrentDispatcher;
@@ -71,16 +131,18 @@ namespace JumpLine
             {
                 int side=Math.Min(area.Width,area.Height);
                 int x=area.X+(area.Width-side)/2, y=area.Y+(area.Height-side)/2;
-                using(var pace=new FramePacer())
-                using(Bitmap buffer=sample==null ? new Bitmap(side,side,System.Drawing.Imaging.PixelFormat.Format32bppRgb) : null)
+                Func<bool> active=()=>ticket==generation && Foreground()==focus;
+                using(var pace=sample!=null ? new FramePacer() : null)
+                using(var frames=sample==null ? new CapturePair(x,y,side,active) : null)
                 {
                     MapScan reader=null;
                     Stopwatch clock=Stopwatch.StartNew();
-                    long missingSince=-1;
+                    long missingSince=-1,fastUntil=MotionHoldMs;
                     bool first=true, waiting=false;
-                    while(ticket==generation && Foreground()==focus)
+                    while(active())
                     {
                         double start=clock.Elapsed.TotalMilliseconds;
+                        int hz=start<fastUntil ? MovingHz : QuietHz;
                         Placement found=null;
                         bool mapOpen=false;
                         try
@@ -92,13 +154,15 @@ namespace JumpLine
                             }
                             else
                             {
-                                using(Graphics g=Graphics.FromImage(buffer))
-                                    g.CopyFromScreen(x,y,0,0,buffer.Size,System.Drawing.CopyPixelOperation.SourceCopy);
-                                if(ticket!=generation) return;
-                                if(reader==null) reader=new MapScan(buffer,true);
-                                else reader.ReadPixels(buffer);
-                                found=reader.Locate(last);
-                                mapOpen=found==null && reader.MapPanelVisible();
+                                Bitmap buffer=frames.Next(hz);
+                                if(!active()) break;
+                                if(buffer!=null)
+                                {
+                                    if(reader==null) reader=new MapScan(buffer,true);
+                                    else reader.ReadPixels(buffer);
+                                    found=reader.Locate(last);
+                                    mapOpen=found==null && reader.MapPanelVisible();
+                                }
                             }
                         }
                         catch(System.ComponentModel.Win32Exception) { found=null; }
@@ -117,11 +181,14 @@ namespace JumpLine
                         {
                             bool changed=first || waiting || last==null || Math.Abs(last.X-found.X)>.08 ||
                                 Math.Abs(last.Y-found.Y)>.08 || Math.Abs(last.Side-found.Side)>.08;
-                            if(changed) Deliver(ticket,found,false);
+                            if(changed)
+                            {
+                                fastUntil=clock.ElapsedMilliseconds+MotionHoldMs;
+                                Deliver(ticket,found,false);
+                            }
                             last=found; missingSince=-1; first=false; waiting=false;
                         }
-                        double wait=(1000.0/60)-(clock.Elapsed.TotalMilliseconds-start);
-                        pace.Wait(wait);
+                        if(pace!=null) pace.Wait(1000.0/hz-(clock.Elapsed.TotalMilliseconds-start));
                     }
                 }
             }

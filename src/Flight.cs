@@ -6,18 +6,22 @@ namespace JumpLine
 {
     internal sealed class Result
     {
-        internal const int DefaultRadius = 800;
+        internal const int DefaultRadius = 800, FallbackRadius = 1200;
+        private const double Epsilon = 1e-7;
         internal int Radius;
         internal Point Closest, Jump;
         internal double MinMeters, RadiusPixels;
         internal bool ReachesCircle;
-        internal bool Tangent { get { return Math.Abs(MinMeters - Radius) < 1e-7; } }
+        internal bool Tangent { get { return Math.Abs(MinMeters - Radius) <= Epsilon; } }
         internal string Caption { get { return !ReachesCircle ? "最近点" : Tangent ? "相切跳点" : "首次到达"; } }
         internal string JumpText { get { return ReachesCircle ? Radius+" m" : Meters(MinMeters); } }
         internal string Meters(double value)
         {
-            if (value > Radius + 1e-7 && value < Radius + .5) return "> "+Radius+" m";
-            if (value < Radius - 1e-7 && value >= Radius - .5) return "< "+Radius+" m";
+            // Preserve which side of the threshold a rounded minimum falls on.
+            if (Radius==FallbackRadius && value>DefaultRadius+Epsilon && value<DefaultRadius+.5)
+                return "> "+DefaultRadius+" m";
+            if (value > Radius + Epsilon && value < Radius + .5) return "> "+Radius+" m";
+            if (value < Radius - Epsilon && value >= Radius - .5) return "< "+Radius+" m";
             return Math.Round(value, MidpointRounding.AwayFromZero).ToString("0") + " m";
         }
 
@@ -30,9 +34,12 @@ namespace JumpLine
             u.Normalize();
             Point closest = a + u * Vector.Multiply(target - a, u);
             double d = (target - closest).Length / pixelsPerMeter;
-            bool hit = d <= radius + 1e-7;
+            // Prefer the 800 m entry even though the plane crosses 1200 m earlier.
+            // Karakin uses only its own 600 m circle.
+            if (radius==DefaultRadius && d>DefaultRadius+Epsilon) radius=FallbackRadius;
+            bool hit = d <= radius + Epsilon;
             double back = hit ? Math.Sqrt(Math.Max(0, (radius - d) * (radius + d))) : 0;
-            if (Math.Abs(d - radius) < 1e-7) back = 0;
+            if (Math.Abs(d - radius) <= Epsilon) back = 0;
             return new Result { Closest = closest, MinMeters = d, ReachesCircle = hit,
                 Radius = radius, RadiusPixels = radius * pixelsPerMeter, Jump = closest - u * (back * pixelsPerMeter) };
         }
@@ -92,6 +99,29 @@ namespace JumpLine
             if(View==null) return;
             first=ToMap(A); second=ToMap(B); landing=ToMap(Target);
         }
+        private bool SameLine(ScanResult result)
+        {
+            if(!result.HasLine || !A.HasValue || !B.HasValue) return false;
+            Vector axis=B.Value-A.Value;
+            axis.Normalize();
+            double tolerance=Math.Max(4,Scale*20);
+            return Math.Abs(Vector.CrossProduct(result.Start.Value-A.Value,axis))<=tolerance &&
+                   Math.Abs(Vector.CrossProduct(result.End.Value-A.Value,axis))<=tolerance;
+        }
+        // An automatic direction retry must never replace user points or adopt a different flight.
+        internal void ConfirmDirection(ScanResult result)
+        {
+            if(!Pending || !result.DirectionKnown || View==null || result.Position==null ||
+               result.Position.Map!=View.Map) return;
+            if(result.Position!=View)
+            {
+                offset=result.Offset;
+                Follow(result.Position);
+            }
+            if(!SameLine(result)) return;
+            A=result.Start; B=result.End; Pending=false; Error=null;
+            Remember();
+        }
         internal void Rescan(ScanResult result)
         {
             // Re-scanning a cropped view must not replace a complete route with
@@ -112,17 +142,9 @@ namespace JumpLine
                     if(!result.HasLine) return;
                     if(A.HasValue && B.HasValue)
                     {
-                        Vector axis=B.Value-A.Value;
-                        axis.Normalize();
-                        double tolerance=Math.Max(4,Scale*20);
-                        if(Math.Abs(Vector.CrossProduct(result.Start.Value-A.Value,axis))<=tolerance &&
-                           Math.Abs(Vector.CrossProduct(result.End.Value-A.Value,axis))<=tolerance)
+                        if(SameLine(result))
                         {
-                            if(Pending && result.DirectionKnown)
-                            {
-                                A=result.Start; B=result.End; Pending=false;
-                                Remember();
-                            }
+                            ConfirmDirection(result);
                             return;
                         }
                     }
@@ -166,13 +188,13 @@ namespace JumpLine
             return true;
         }
         internal bool Calibrated { get { return Scale>0; } }
-        internal int JumpRadius { get { return View!=null && View.Map.Id=="karakin" ? 600 : Result.DefaultRadius; } }
+        internal int BaseRadius { get { return View!=null && View.Map.Id=="karakin" ? 600 : Result.DefaultRadius; } }
         internal Result Answer
         {
             get
             {
                 return !Pending && !Reacquiring && Calibrated && A.HasValue && B.HasValue && Target.HasValue
-                    ? Result.Compute(A.Value,B.Value,Target.Value,Scale,JumpRadius) : null;
+                    ? Result.Compute(A.Value,B.Value,Target.Value,Scale,BaseRadius) : null;
             }
         }
         internal void Reset()

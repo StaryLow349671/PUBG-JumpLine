@@ -313,7 +313,8 @@ namespace JumpLine
             }
             if (Model.Target.HasValue)
             {
-                double radius = Model.JumpRadius * Model.Scale * (Practice ? 1 : w / SourceWidth);
+                double pixels = r==null ? Model.BaseRadius*Model.Scale : r.RadiusPixels;
+                double radius = pixels * (Practice ? 1 : w / SourceWidth);
                 dc.DrawEllipse(null,new Pen(Ink.Under,2.6),target,radius,radius);
                 dc.DrawEllipse(null,Ink.Stroke(Ink.Gold,1.4,true),target,radius,radius);
             }
@@ -418,11 +419,11 @@ namespace JumpLine
             else if(!Model.A.HasValue && Model.View!=null) status="地图跟随中   "+keys.Label(Hotkey.Measure)+" 测距   "+route+" 航线";
             else if(!Model.A.HasValue) status=scan+" 重新识别，或按 "+route+" 取起点";
             else if(!Model.B.HasValue) status="沿飞行方向按 "+route+" 取第二点";
-            else if(Model.Pending) { status="鼠标指向航线终点，按 "+route+" 确认"; accent=orange; }
+            else if(Model.Pending) { status=Model.View==null ? "航向未定，指向飞机去向按 "+route : "缩回全图，或指向飞机去向按 "+route; accent=orange; }
             else if(r==null)
             {
                 status=Model.View==null ? "已识别航线，移动地图后请重新识别" :
-                    Model.JumpRadius==600 ? "卡拉金 600 m   ·   "+landing+" 选落点" : "航线跟随中，指向落点按 "+landing;
+                    Model.BaseRadius==600 ? "卡拉金 600 m   ·   "+landing+" 选落点" : "航线跟随中，指向落点按 "+landing;
             }
             else
             {

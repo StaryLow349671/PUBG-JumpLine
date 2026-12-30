@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="航线尺   ·   JumpLine 1.2" Width="440" Height="458"
+        Title="航线尺   ·   JumpLine 1.2.3" Width="440" Height="458"
         WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize"
         Background="#F1F5FA" Foreground="#192332" FontSize="14"
         FontFamily="Microsoft YaHei UI" TextOptions.TextFormattingMode="Ideal"
@@ -127,7 +127,7 @@
           </Grid>
         </Border>
         <Button x:Name="Start" Grid.Row="4" Background="#0067C0" Foreground="White" FontWeight="DemiBold" FontSize="16" IsDefault="True" Content="开启悬浮"/>
-        <TextBlock Grid.Row="5" x:Name="Status" Text="F9 显示或隐藏航线 · 点击任务栏图标返回" HorizontalAlignment="Center" VerticalAlignment="Bottom" Foreground="{StaticResource Muted}" FontSize="12.5"/>
+        <TextBlock Grid.Row="5" x:Name="Status" Text="F9 唤回或隐藏 · 开启后后台待命 · 任务栏返回" HorizontalAlignment="Center" VerticalAlignment="Bottom" Foreground="{StaticResource Muted}" FontSize="12.5"/>
       </Grid>
       <Grid x:Name="Details" Visibility="Collapsed">
         <Grid.RowDefinitions><RowDefinition Height="39"/><RowDefinition Height="53"/><RowDefinition Height="222"/><RowDefinition Height="65"/></Grid.RowDefinitions>
@@ -151,7 +151,7 @@
               <Grid><TextBlock Text="清空测距" VerticalAlignment="Center"/><TextBlock x:Name="Key2" HorizontalAlignment="Right" Foreground="#0067C0" FontWeight="DemiBold" VerticalAlignment="Center"/></Grid>
               <Grid><TextBlock Text="修正航线 · 依次取两点" VerticalAlignment="Center"/><TextBlock x:Name="Key8" HorizontalAlignment="Right" Foreground="#0067C0" FontWeight="DemiBold" VerticalAlignment="Center"/></Grid>
               <Grid><TextBlock Text="反转航向" VerticalAlignment="Center"/><TextBlock x:Name="Key18" HorizontalAlignment="Right" Foreground="#0067C0" FontWeight="DemiBold" VerticalAlignment="Center"/></Grid>
-              <Grid><TextBlock Text="显示或隐藏航线" VerticalAlignment="Center"/><TextBlock x:Name="Key9" HorizontalAlignment="Right" Foreground="#0067C0" FontWeight="DemiBold" VerticalAlignment="Center"/></Grid>
+              <Grid><TextBlock Text="唤回或隐藏航线" VerticalAlignment="Center"/><TextBlock x:Name="Key9" HorizontalAlignment="Right" Foreground="#0067C0" FontWeight="DemiBold" VerticalAlignment="Center"/></Grid>
               <Grid><TextBlock Text="移动提示框" VerticalAlignment="Center"/><TextBlock x:Name="Key19" HorizontalAlignment="Right" Foreground="#0067C0" FontWeight="DemiBold" VerticalAlignment="Center"/></Grid>
               <Grid><TextBlock Text="清空航线和落点" VerticalAlignment="Center"/><TextBlock x:Name="Key10" HorizontalAlignment="Right" Foreground="#0067C0" FontWeight="DemiBold" VerticalAlignment="Center"/></Grid>
           </UniformGrid>

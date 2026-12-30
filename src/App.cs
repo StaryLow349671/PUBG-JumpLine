@@ -13,7 +13,7 @@ using Screen = System.Windows.Forms.Screen;
 [assembly: AssemblyTitle("航线尺 · JumpLine")]
 [assembly: AssemblyDescription("自动识别地图网格和航向的跳点计算工具")]
 [assembly: AssemblyProduct("JumpLine")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.3.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace JumpLine
@@ -28,6 +28,7 @@ namespace JumpLine
         internal ShortcutSet Keys;
         private HwndSource source;
         internal bool Active;
+        private bool started, wakeArmed;
         private readonly string initial;
         internal T Get<T>(string name) where T : FrameworkElement { return (T)Home.FindName(name); }
         private TextBlock Text(string name) { return Get<TextBlock>(name); }
@@ -103,22 +104,37 @@ namespace JumpLine
             System.Drawing.Point p;
             Native.GetCursorPos(out p);
             Layer.SetMonitor(Screen.FromPoint(p).Bounds);
-            Active=true;
+            bool resume=started;
+            started=Active=true;
+            wakeArmed=false;
             Home.WindowState=WindowState.Minimized;
-            Layer.Present();
+            if(resume) Layer.Recognize(Layer.Area);
+            else Layer.Present();
         }
         private void Pause()
         {
             Active=false;
             Rooms.Stop();
-            Keys.Release(false);
             Layer.Conceal();
             Get<Button>("Start").Content="继续悬浮";
-            Text("Status").Text="已暂停，快捷键已释放";
+            ArmWake();
+        }
+        private void ArmWake()
+        {
+            if(!started || Active || Keys==null) return;
+            wakeArmed=false;
+            Keys.Release(false);
+            if(draft!=null) return;
+            Keys.Bindings=currentKeys;
+            wakeArmed=Keys.Claim(true)==null;
+            string label=currentKeys.Label(Hotkey.Toggle);
+            Text("Status").Text=wakeArmed ? "后台待命 · "+label+" 唤回并识别地图" :
+                label+" 已被占用，请修改唤回键";
         }
         private void Conflict(string key)
         {
             if (Active) Pause();
+            else ArmWake();
             Home.WindowState=WindowState.Normal;
             Home.Activate();
             MessageBox.Show(Home,key+" 已被占用。请先退出旧版航线尺，或在「键位设置」中修改快捷键。","无法开启悬浮",MessageBoxButton.OK,MessageBoxImage.Information);
@@ -127,17 +143,24 @@ namespace JumpLine
         {
             if (Active && msg==0x007e)
             {
-                State.Reset();
-                Home.Dispatcher.BeginInvoke((Action)delegate
-                {
-                    if (!Active) return;
-                    Home.WindowState=WindowState.Normal;
-                    Text("Status").Text="显示设置已变化，请重新识别";
-                });
+                // Resolution switches between lobby and game should not restore Home.
+                // Keep map-space records until the next scan identifies the map.
+                Rooms.Stop();
+                Layer.Conceal();
+                Keys.Release(true);
             }
-            if (!Active || msg!=Native.WmHotkey) return IntPtr.Zero;
-            handled=true;
+            if (msg!=Native.WmHotkey) return IntPtr.Zero;
             int key=wp.ToInt32();
+            if(!Active)
+            {
+                if(wakeArmed && key==Hotkey.Toggle)
+                {
+                    handled=true;
+                    Enter();
+                }
+                return IntPtr.Zero;
+            }
+            handled=true;
             if(key==Hotkey.Rooms)
             {
                 if(Rooms.Running) { Rooms.Stop(); return IntPtr.Zero; }
@@ -168,7 +191,11 @@ namespace JumpLine
                 {
                     string error=Keys.Claim();
                     if (error!=null) Conflict(error);
-                    else Layer.Present();
+                    else
+                    {
+                        System.Drawing.Point cursor;
+                        Layer.Recognize(Native.GetCursorPos(out cursor) ? Screen.FromPoint(cursor).Bounds : Layer.Area);
+                    }
                 }
             }
             else if (Layer.IsVisible)

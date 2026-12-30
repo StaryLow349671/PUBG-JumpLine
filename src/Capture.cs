@@ -29,7 +29,7 @@ namespace JumpLine
                 return MapScan.Read(frame);
             }
         }
-        internal void Recognize(Rectangle area)
+        internal void Recognize(Rectangle area,bool directionOnly=false)
         {
             if (closed || capturing) return;
             capturing=true;
@@ -37,7 +37,9 @@ namespace JumpLine
             {
                 Conceal();
                 SetMonitor(area);
-                Canvas.Model.Rescan(Capture(area));
+                ScanResult result=Capture(area);
+                if(directionOnly) Canvas.Model.ConfirmDirection(result);
+                else Canvas.Model.Rescan(result);
             }
             catch (Exception)
             {

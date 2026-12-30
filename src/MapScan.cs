@@ -24,6 +24,7 @@ namespace JumpLine
     {
         readonly int width, height, left, top, size;
         readonly byte[] grey, mask;
+        private byte[] pixelRow;
         readonly List<Point> red = new List<Point>();
         readonly ScanResult output = new ScanResult();
         static int Clamp(int value,int low,int high) { return Math.Min(high,Math.Max(low,value)); }
@@ -41,7 +42,7 @@ namespace JumpLine
             BitmapData b=bmp.LockBits(new Rectangle(0,0,width,height),ImageLockMode.ReadOnly,PixelFormat.Format32bppRgb);
             try
             {
-                byte[] row=new byte[width*4];
+                byte[] row=pixelRow ?? (pixelRow=new byte[width*4]);
                 // At higher zoom the map (including both route icons) can fill the entire monitor.
                 int first=terrainOnly ? left : 0, count=terrainOnly ? size : width;
                 for (int y=top; y<top+size; ++y)
@@ -111,6 +112,21 @@ namespace JumpLine
                 +(PanelEdge(false,1009,815,846)?1:0)+(PanelEdge(false,1052,815,846)?1:0);
             return tools>=3 || (tools==2 && tab==2);
         }
+        // Each neighbour differs from the centre by -255..255. Tabulate the
+        // signed ridge strength once, preserving the original thresholds exactly.
+        private static readonly sbyte[] ridgeStrength=BuildRidges();
+        private static sbyte[] BuildRidges()
+        {
+            var table=new sbyte[512*512];
+            for(int a=-255;a<=255;a++)
+            for(int b=-255;b<=255;b++)
+            {
+                int diff=a*b<=0 ? 0 : (a>0 ? Math.Min(a,b) : Math.Max(a,b));
+                table[((a+255)<<9)+b+255]=(sbyte)Clamp(diff,-36,36);
+            }
+            return table;
+        }
+
         // Signed responses of thin dark/light stripes. Suppress isolated texture and map labels.
         internal double[] Profile(bool vertical)
         {
@@ -126,9 +142,7 @@ namespace JumpLine
                 {
                     int i=x+row,v=grey[i];
                     int a=grey[i-delta]-v, b=grey[i+delta]-v;
-                    // A ridge must have both neighbours brighter, or both darker.
-                    int diff=a*b<=0 ? 0 : (a>0 ? Math.Min(a,b) : Math.Max(a,b));
-                    sum[vertical ? x : y]+=Clamp(diff,-36,36);
+                    sum[vertical ? x : y]+=ridgeStrength[((a+255)<<9)+b+255];
                 }
             }
             for (int i=0;i<size;++i) sum[i]/=(size-2*edge+step-1)/step;

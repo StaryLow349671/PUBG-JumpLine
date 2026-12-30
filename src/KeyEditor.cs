@@ -66,6 +66,7 @@ namespace JumpLine
             foreach(int id in Hotkey.All) Text("Key"+id).Text=currentKeys.Label(id);
             Layer.Canvas.Bindings=currentKeys;
             Text("Status").Text=initial.Replace("F9",currentKeys.Label(Hotkey.Toggle));
+            ArmWake();
         }
         private bool Persist(KeyMap map,string mode)
         {
@@ -78,6 +79,7 @@ namespace JumpLine
             if(Active) return;
             returnPage=page;
             draft=customKeys.Copy();
+            ArmWake();
             ShowPage("Editor");
             Get<ScrollViewer>("KeyScroll").ScrollToTop();
             Record(0);
@@ -86,6 +88,7 @@ namespace JumpLine
         {
             recording=0;
             draft=null;
+            ArmWake();
             ShowPage(returnPage);
         }
         internal void Record(int id)

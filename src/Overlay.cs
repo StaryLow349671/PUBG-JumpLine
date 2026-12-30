@@ -45,7 +45,24 @@ namespace JumpLine
             Watch.Changed=delegate(Placement view)
             {
                 if(view==null) state.Reacquiring=true;
-                else state.Follow(view);
+                else
+                {
+                    double full=Math.Min(Area.Width,Area.Height)*1.06;
+                    bool retry=state.Pending && state.View!=null && state.View.Side>full && view.Side<=full;
+                    state.Follow(view);
+                    if(retry)
+                    {
+                        // Queue one clean capture after leaving the watch callback. Hiding the
+                        // blue overlay exposes the white endpoint symbols for RouteReader.
+                        IntPtr focus=Watch.Foreground();
+                        Dispatcher.BeginInvoke((Action)delegate
+                        {
+                            if(IsVisible && Watch.Running && state.Pending && !state.Reacquiring &&
+                               state.View.Side<=full && Watch.Foreground()==focus)
+                                Recognize(Area,true);
+                        });
+                    }
+                }
                 Canvas.Refresh();
             };
             Watch.Ended=delegate
@@ -68,7 +85,8 @@ namespace JumpLine
             if (area != Area)
             {
                 Watch.Stop();
-                Canvas.Model.Reset();
+                if(Canvas.Model.View==null) Canvas.Model.Reset();
+                else Canvas.Model.Reacquiring=true;
                 Area = area;
                 Canvas.SourceWidth = Area.Width;
                 Canvas.SourceHeight = Area.Height;
@@ -118,7 +136,7 @@ namespace JumpLine
                 case ClearMeasure: return "清空测距";
                 case Route: return "修正航线";
                 case Reverse: return "反转航向";
-                case Toggle: return "显示或隐藏航线";
+                case Toggle: return "唤回或隐藏航线";
                 case MoveHud: return "移动提示框";
                 case Clear: return "清空航线和落点";
                 default: throw new ArgumentOutOfRangeException("id");
@@ -132,10 +150,11 @@ namespace JumpLine
         private readonly List<int> held = new List<int>();
         internal KeyMap Bindings=KeyMap.Preset(false);
         internal ShortcutSet(IntPtr owner) { hwnd=owner; }
-        internal string Claim()
+        internal string Claim(bool wakeOnly=false)
         {
             foreach (int id in Hotkey.All)
             {
+                if (wakeOnly && id!=Hotkey.Toggle) continue;
                 if (held.Contains(id)) continue;
                 Chord chord=Bindings[id];
                 if (!Native.RegisterHotKey(hwnd,id,0x4000u|chord.Mods,chord.KeyCode))
