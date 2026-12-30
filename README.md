@@ -2,9 +2,9 @@
 
 Windows 桌面地图工具。支持九张地图的航线跟随、跳点计算和直线与沿路线测距。七张地图另有密室参考标记。
 
-`main` 提供 **1.2.3 源码**，可以按下文自行编译。GitHub Releases 目前提供的最新可执行文件是 **1.2**。
+**[下载航线尺 1.2.3（EXE）](https://github.com/StaryLow349671/PUBG-JumpLine/releases/download/v1.2.3/JumpLine-1.2.3.exe)** · [v1.2.3 发布说明与 SHA256](https://github.com/StaryLow349671/PUBG-JumpLine/releases/tag/v1.2.3) · [操作说明](src/使用说明.txt)
 
-[下载航线尺 1.2](https://github.com/StaryLow349671/PUBG-JumpLine/releases/download/v1.2/JumpLine-1.2.exe) · [1.2 发布说明和校验值](https://github.com/StaryLow349671/PUBG-JumpLine/releases/tag/v1.2) · [1.2.3 操作说明](src/使用说明.txt)
+支持 Windows 10 / 11，依赖 .NET Framework 4.8。退出旧版后，双击下载的 `JumpLine-1.2.3.exe`，点“开启悬浮”。
 
 ## 1.2.3 源码更新
 
@@ -16,7 +16,7 @@ Windows 桌面地图工具。支持九张地图的航线跟随、跳点计算和
 
 ## 使用与快捷键
 
-支持 Windows 10 / 11，依赖 .NET Framework 4.8。退出旧版后启动程序，点“开启悬浮”。把鼠标移到地图所在屏幕，在全图按 **F6** 识别，核对蓝色箭头方向后再选落点。可在“更多”打开“试算地图”练习。
+把鼠标移到地图所在屏幕，在全图按 **F6** 识别，核对蓝色箭头方向后再选落点。可在“更多”打开“试算地图”练习。
 
 | 默认快捷键 | 操作 |
 | --- | --- |
