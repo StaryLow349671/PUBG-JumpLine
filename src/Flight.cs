@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Collections.Generic;
 
@@ -311,30 +311,7 @@ namespace JumpLine
             if(!Calibrated) { Error="请先识别地图"; return; }
             if(Reacquiring) { Error="请稍候，正在重新定位"; return; }
             if(key==Hotkey.Measure) { AddWaypoint(p); return; }
-            if(key==Hotkey.Route)
-            {
-                if(Pending)
-                {
-                    Vector axis=B.Value-A.Value;
-                    double side=Vector.Multiply(p-(A.Value+axis*.5),axis)/axis.LengthSquared;
-                    if(Math.Abs(side)<.08) { Error="请指向飞机飞往的那一端"; return; }
-                    if(side<0) { Point? old=A; A=B; B=old; }
-                    Pending=false;
-                }
-                else if(!A.HasValue || B.HasValue) { A=p; B=null; }
-                else
-                {
-                    if((p-A.Value).Length<15) { Error="两点太近，请在前方更远处取 B"; return; }
-                    B=p;
-                }
-            }
             else if(key==Hotkey.Landing) Target=p;
-            else if(key==Hotkey.Reverse)
-            {
-                if(!B.HasValue) { Error="先取齐航线上的 A、B 两点"; return; }
-                if(Pending) { Error="请先按航线键指定箭头方向"; return; }
-                Point? start=A; A=B; B=start;
-            }
             Remember();
             Plane.Sync(this);
         }

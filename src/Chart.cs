@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
@@ -75,9 +75,7 @@ namespace JumpLine
                 Func<int,string> label=keys.Label;
                 scanWidth=Math.Max(108,Math.Ceiling(Ink.Text(label(Hotkey.Scan)+" 识别地图",Ink.Dark,13,true).Width)+22);
                 double rest=Ink.Text(HeaderKeys(),Ink.Dark,12.5,false).Width;
-                string pair=label(Hotkey.Scan).Length>label(Hotkey.Measure).Length ?
-                    label(Hotkey.Scan) : label(Hotkey.Measure);
-                double prompt=Ink.Text(pair+" 重新识别，或按 "+label(Hotkey.Route)+" 取起点",Ink.Dark,12,false).Width;
+                double prompt=Ink.Text(label(Hotkey.Scan)+" 重新识别航线",Ink.Dark,12,false).Width;
                 hudWidth=Math.Max(264,Math.Ceiling(Math.Max(scanWidth+rest+40,prompt+28)));
                 rulerWidth=Math.Max(Math.Max(hudWidth,298),Math.Ceiling(Ink.Text(MeasureKeys(false),Ink.Dark,12,false).Width)+30);
             }
@@ -417,7 +415,7 @@ namespace JumpLine
             dc.DrawRoundedRectangle(Ink.Color("#41091F35"),null,new Rect(box.X,box.Y+3,box.Width,box.Height),10,10);
             dc.DrawRoundedRectangle(Ink.Color("#FAF5F8FC"),new Pen(Ink.Color("#C7D4E2"),1),box,9,9);
             double x=box.X+13, y=box.Y+10;
-            string route=keys.Label(Hotkey.Route), scan=keys.Label(Hotkey.Scan);
+            string scan=keys.Label(Hotkey.Scan);
             string landing=keys.Label(Hotkey.Landing);
             ButtonBox=new Rect(x,y,scanWidth,29);
             dc.DrawRoundedRectangle(Ink.Color(Hover ? "#00569F" : "#0067C0"),null,ButtonBox,5,5);
@@ -435,10 +433,10 @@ namespace JumpLine
                 status=Model.Scanned ? "请缩小到完整地图，再按 "+scan : "打开大地图后识别航线";
                 if(Model.Scanned) accent=orange;
             }
-            else if(!Model.A.HasValue && Model.View!=null) status="地图跟随中   "+keys.Label(Hotkey.Measure)+" 测距   "+route+" 航线";
-            else if(!Model.A.HasValue) status=scan+" 重新识别，或按 "+route+" 取起点";
-            else if(!Model.B.HasValue) status="沿飞行方向按 "+route+" 取第二点";
-            else if(Model.Pending) { status=Model.View==null ? "航向未定，指向飞机去向按 "+route : "缩回全图，或指向飞机去向按 "+route; accent=orange; }
+            else if(!Model.A.HasValue && Model.View!=null) status="地图跟随中   "+keys.Label(Hotkey.Measure)+" 测距";
+            else if(!Model.A.HasValue) status=scan+" 重新识别航线";
+            else if(!Model.B.HasValue) status=scan+" 重新识别航线";
+            else if(Model.Pending) { status=Model.View==null ? "航向未定，请重新识别地图" : "缩回完整地图按 "+scan+" 重新识别"; accent=orange; }
             else if(r==null)
             {
                 status=Model.View==null ? "已识别航线，移动地图后请重新识别" :

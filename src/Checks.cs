@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Interop;
@@ -58,38 +58,35 @@ namespace JumpLine
             Flight m = new Flight();
             m.Take(Hotkey.Landing,new P(0,0));
             Assert(m.Error!=null && !m.Target.HasValue,"reject uncalibrated flight");
-            m.Use(new ScanResult{Kilometre=100});
-            m.Take(Hotkey.Route,new P(300,150)); m.Take(Hotkey.Route,new P(300,150));
-            Assert(!m.B.HasValue && m.Error!=null,"duplicate route rejected");
-            m.Take(Hotkey.Route,new P(400,150)); m.Take(Hotkey.Landing,new P(300,150));
+            m.Use(new ScanResult{Kilometre=100,Start=new P(300,150),End=new P(400,150),DirectionKnown=true});
+            m.Take(Hotkey.Landing,new P(300,150));
             Assert(m.Answer.Jump==new P(220,150),"first along direction / extends before A");
-            m.Take(Hotkey.Reverse,new P());
-            Assert(m.Answer.Jump==new P(380,150),"reverse");
             m.Take(Hotkey.Landing,new P(300,230));
             Assert(m.Answer.Tangent && m.Answer.Jump==new P(300,150),"tangent");
             m.Take(Hotkey.Landing,new P(300,254));
             Assert(m.Answer.ReachesCircle && Near(m.Answer.MinMeters,1040) &&
-                m.Answer.JumpText=="1200 m" && m.Answer.Jump.X>300,"1040 m reverse entry");
+                m.Answer.JumpText=="1200 m" && m.Answer.Jump.X<300,"1040 m forward entry");
             m.Take(Hotkey.Landing,new P(300,270));
             Assert(m.Answer.Tangent && m.Answer.JumpText=="1200 m" && m.Answer.Jump==new P(300,150),"1200 tangent");
             m.Take(Hotkey.Landing,new P(300,270.01));
             Assert(!m.Answer.ReachesCircle && m.Answer.JumpText=="> 1200 m" && m.Answer.Jump==m.Answer.Closest,"beyond 1200");
             m.Take(Hotkey.Landing,new P(300,230.01));
             Assert(m.Answer.Radius==1200 && m.Answer.Meters(m.Answer.MinMeters)=="> 800 m","above 800 rounding");
-            m.Take(Hotkey.Route,new P(70,50)); m.Take(Hotkey.Route,new P(70,200)); m.Take(Hotkey.Landing,new P(118,200));
+            m.Use(new ScanResult{Kilometre=100,Start=new P(70,50),End=new P(70,200),DirectionKnown=true});
+            m.Take(Hotkey.Landing,new P(118,200));
             Assert(m.Answer.Jump==new P(70,136) && Near(m.Answer.MinMeters,480),"vertical");
             m.Take(Hotkey.Clear,new P());
             Assert(m.Calibrated && !m.Target.HasValue && !m.A.HasValue && m.Answer==null,"round reset");
             var originalScan=new ScanResult{Position=new Placement{Map=RoomMap.All[0],Side=1080},Offset=new Vector(420,0),
                 Start=new P(750,320),End=new P(900,620),DirectionKnown=true};
-            m.Use(originalScan); m.Take(7,new P(870,600)); m.Take(18,new P());
+            m.Use(originalScan); m.Take(7,new P(870,600));
             P target=m.Target.Value, jump=m.Answer.Jump;
             m.Rescan(new ScanResult());
             Assert(m.Reacquiring && m.Target==target && m.Answer==null,"failed recognition does not erase data");
             m.Rescan(new ScanResult{Position=new Placement{Map=RoomMap.All[0],Side=17280,X=-6760,Y=-9000},Offset=originalScan.Offset});
             Assert((m.Target.Value-new P(860,600)).Length<.001 && m.Answer!=null,"16x without line");
             m.Rescan(originalScan);
-            Assert((m.Target.Value-target).Length<.001 && (m.Answer.Jump-jump).Length<.001,"same route keeps reversal");
+            Assert((m.Target.Value-target).Length<.001 && (m.Answer.Jump-jump).Length<.001,"same route keeps jump");
             m.Rescan(new ScanResult{Position=originalScan.Position,Start=new P(600,100),End=new P(1100,110),DirectionKnown=true});
             Assert(!m.Target.HasValue && m.A.Value.X==600,"different route resets");
             m.Take(7,target);
@@ -101,7 +98,9 @@ namespace JumpLine
                 Start=new P(0,150),End=new P(1000,150),DirectionKnown=true});
             m.Take(7,new P(550,150));
             Assert(m.Answer.Jump==new P(226,150) && m.Answer.JumpText=="600 m","600 first");
-            m.Take(18,new P());
+            m.Use(new ScanResult{Position=new Placement{Map=karakin,Side=1080},
+                Start=new P(1000,150),End=new P(0,150),DirectionKnown=true});
+            m.Take(7,new P(550,150));
             Assert(m.Answer.Jump==new P(874,150),"600 reverse");
             m.Take(7,new P(550,474));
             Assert(m.Answer.Tangent && m.Answer.ReachesCircle,"600 tangent");
@@ -160,9 +159,10 @@ namespace JumpLine
                         if(distance==960 && !karakin)
                         {
                             Assert(Near((r.Closest.X-r.Jump.X)/model.Scale,720),"first 1200 m entry");
-                            model.Take(Hotkey.Reverse,new P());
-                            Assert(Near((model.Answer.Jump.X-r.Closest.X)/model.Scale,720),"reverse 1200 m entry");
-                            model.Take(Hotkey.Reverse,new P());
+                            var reversed=new Flight();
+                            reversed.Use(new ScanResult{Position=home,Start=new P(880,150),End=new P(200,150),DirectionKnown=true});
+                            reversed.Take(Hotkey.Landing,point);
+                            Assert(Near((reversed.Answer.Jump.X-reversed.Answer.Closest.X)/reversed.Scale,720),"reverse 1200 m entry");
                         }
                         cases++;
                     }
@@ -240,11 +240,13 @@ namespace JumpLine
             System.Windows.Documents.TextElement.SetForeground(frame,app.Home.Foreground);
             System.Windows.Documents.TextElement.SetFontFamily(frame,app.Home.FontFamily);
             System.Windows.Documents.TextElement.SetFontSize(frame,14);
-            Assert(app.Get<TextBlock>("Key5").Text=="F5" && app.Get<TextBlock>("Key6").Text=="F6" &&
-                app.Get<TextBlock>("Key7").Text=="F7","new shortcuts");
+            Assert(app.Get<TextBlock>("Key5").Text=="F5" && app.Get<TextBlock>("Key6").Text=="F1" &&
+                app.Get<TextBlock>("Key7").Text=="F2" && app.Get<TextBlock>("Key2").Text=="F4","new shortcuts");
             Render(frame,424,419,"home");
             Assert(app.Home.FindName("TrialOpen")==null && app.Home.FindName("TrialPage")==null &&
                 typeof(MainPanel).Assembly.GetType("JumpLine.Trial")==null,"ordinary mode only");
+            Assert(app.Home.FindName("Key8")==null && app.Home.FindName("Key18")==null &&
+                app.Home.FindName("Reverse")==null,"manual route controls removed");
             Click(app,"EditKeys");
             Render(frame,424,419,"bindings");
             Click(app,"CancelEdit");
@@ -256,7 +258,7 @@ namespace JumpLine
             app.Get<Button>("EndDemo").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             app.Get<RadioButton>("Control").IsChecked=true;
             app.Get<Button>("Back").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert(app.Get<TextBlock>("Key7").Text=="Ctrl+F7" && app.Get<TextBlock>("Key18").Text=="Ctrl+Shift+F8","Ctrl labels");
+            Assert(app.Get<TextBlock>("Key7").Text=="Ctrl+F2" && app.Get<TextBlock>("Key19").Text=="Ctrl+Shift+F9","Ctrl labels");
             Render(frame,424,419,"alternate");
             frame.Child=null;
             app.Home.Content=ui;
@@ -272,20 +274,23 @@ namespace JumpLine
             try
             {
                 MainPanel p=new MainPanel(file);
+                Assert(String.Join(",",Array.ConvertAll(Hotkey.All,id=>Hotkey.Title(id)))==
+                    "自动识别地图,选落点,测距加点,撤销测距点,清空测距,密室位置,唤回或隐藏航线,移动提示框,清空航线和落点",
+                    "key rows sorted by F key number");
                 Click(p,"EditKeys");
                 Assert(p.Get<StackPanel>("KeyRows").Children.Count==Hotkey.All.Length,"all bindings editable");
-                p.Record(6); p.Bind(new Chord(0x74,0)); // swap F6 with F5
+                p.Record(6); p.Bind(new Chord(0x74,0)); // swap F1 with F5
                 p.Record(7); p.Bind(new Chord(0x4B,7));
                 p.Record(3); p.Bind(new Chord(0x64,1));
                 p.Record(9); p.Bind(new Chord(0x36,2));
-                p.Record(18); p.Bind(new Chord(0x7B,0));
+                p.Record(19); p.Bind(new Chord(0x7B,0)); // F12 invalid
                 Click(p,"SaveKeys");
                 Assert(!File.Exists(file) && p.Get<Grid>("Editor").Visibility==Visibility.Visible,"reserved key blocked");
-                p.Bind(new Chord(0x78,4));
+                p.Bind(new Chord(0x72,4)); // Shift+F3 swaps with 撤销测距点
                 Click(p,"SaveKeys");
-                Assert(p.Get<TextBlock>("Key6").Text=="F5" && p.Get<TextBlock>("Key5").Text=="F6" &&
+                Assert(p.Get<TextBlock>("Key6").Text=="F5" && p.Get<TextBlock>("Key5").Text=="F1" &&
                     p.Get<TextBlock>("Key7").Text=="Ctrl+Alt+Shift+K" && p.Get<TextBlock>("Key3").Text=="Alt+Num4" &&
-                    p.Get<TextBlock>("Key18").Text=="Shift+F9" && p.Get<TextBlock>("Key19").Text=="Shift+F8" &&
+                    p.Get<TextBlock>("Key19").Text=="Shift+F3" && p.Get<TextBlock>("Key13").Text=="Shift+F9" &&
                     p.Get<TextBlock>("Status").Text.StartsWith("Ctrl+6"),"binding swap and labels");
                 Assert(p.Layer.Canvas.Bindings.Label(7)=="Ctrl+Alt+Shift+K","HUD binding");
                 p.Home.Close();
@@ -296,21 +301,28 @@ namespace JumpLine
                 p.Get<RadioButton>("Control").IsChecked=true;
                 p.Home.Close();
                 p=new MainPanel(file);
-                Assert(p.Get<TextBlock>("Key6").Text=="Ctrl+F6","persist preset");
+                Assert(p.Get<TextBlock>("Key6").Text=="Ctrl+F1","persist preset");
                 p.Get<RadioButton>("Custom").IsChecked=true;
                 Assert(p.Get<TextBlock>("Key6").Text=="F5","custom survives switch");
                 Click(p,"EditKeys"); Click(p,"DefaultKeys"); Click(p,"SaveKeys");
-                Assert(p.Get<TextBlock>("Key6").Text=="F6","reset keys");
+                Assert(p.Get<TextBlock>("Key6").Text=="F1" && p.Get<TextBlock>("Key13").Text=="Shift+F3" &&
+                    p.Get<TextBlock>("Key19").Text=="Shift+F9" && p.Get<TextBlock>("Key2").Text=="F4","reset keys");
                 p.Home.Close();
-                var rows=File.ReadAllLines(file);
-                rows[1]="5,117,0"; // duplicate F6
-                File.WriteAllLines(file,rows);
+                var legacy=new System.Collections.Generic.List<string>(File.ReadAllLines(file));
+                legacy.Add("8,119,0"); legacy.Add("18,119,4");
+                File.WriteAllLines(file,legacy);
                 string mode; bool failed;
                 KeyMap k=KeyMap.Load(file,out mode,out failed);
+                Assert(!failed && mode=="Custom" && k.Label(6)=="F1" && k.Label(5)=="F5" && k.Label(9)=="F9",
+                    "removed route entries ignored");
+                var rows=File.ReadAllLines(file);
+                rows[1]="5,112,0"; // duplicate F1
+                File.WriteAllLines(file,rows);
+                k=KeyMap.Load(file,out mode,out failed);
                 Assert(failed && mode=="Plain" && k.Label(5)=="F5","malformed file fallback");
                 Assert(!new Chord(0x73,1).Valid && !new Chord(0x41,8).Valid &&
                     !new Chord(0x10,0).Valid && new Chord(0x70,0).Valid,"reserved keys");
-                Console.WriteLine("Key profiles OK: save, reload, switch, swap, cancel, reset, invalid file");
+                Console.WriteLine("Key profiles OK: save, reload, switch, swap, cancel, reset, invalid file, legacy route entries");
             }
             finally { if(File.Exists(file)) File.Delete(file); }
         }
@@ -547,8 +559,8 @@ namespace JumpLine
             Render(panel,1000,650,"start");
 
 
-            m.Use(new ScanResult{Kilometre=260});
-            m.Take(Hotkey.Route,new P(159,510)); m.Take(Hotkey.Route,new P(896,150)); m.Take(Hotkey.Landing,new P(680,404));
+            m.Use(new ScanResult{Kilometre=260,Start=new P(159,510),End=new P(896,150),DirectionKnown=true});
+            m.Take(Hotkey.Landing,new P(680,404));
             view.Refresh(); Save(panel,"ready");
             m.Take(Hotkey.Landing,new P(435,98));
             Assert(m.Answer.ReachesCircle && m.Answer.Radius==1200,"fallback preview");
@@ -572,8 +584,12 @@ namespace JumpLine
             BitmapImage reference=new BitmapImage(new Uri(Path.GetFullPath(path)));
             Assert(reference.PixelWidth==899 && reference.PixelHeight==580,"reference map dimensions");
             Flight model=new Flight();
-            using(var b=new System.Drawing.Bitmap(path)) model.Use(MapScan.Read(b));
-            model.Take(Hotkey.Route,new P(66,376)); model.Take(Hotkey.Route,new P(804,115));
+            using(var b=new System.Drawing.Bitmap(path))
+            {
+                var scan=MapScan.Read(b);
+                scan.Start=new P(66,376); scan.End=new P(804,115); scan.DirectionKnown=true;
+                model.Use(scan);
+            }
             model.Take(Hotkey.Landing,new P(787,462));
             Chart layer=new Chart(model,false) { SourceWidth=899,SourceHeight=580 };
             Grid host=new Grid();
@@ -672,8 +688,8 @@ namespace JumpLine
                 Assert(calls==2 && view.KeyWindow.IsVisible && app.State.Calibrated,"F6");
                 SendMessage(h,Native.WmHotkey,new IntPtr(7),IntPtr.Zero);
                 Assert(app.State.Target.HasValue && app.State.Answer!=null,"F7 selects landing");
-                Assert(Native.RegisterHotKey(h,95,0x4000u|probe.Bindings[Hotkey.Scan].Mods,0x73),"F4 free during flight"); Native.UnregisterHotKey(h,95);
-                view.RouteKey(Hotkey.Route,new D(x+160,y+400)); view.RouteKey(Hotkey.Route,new D(x+750,y+400));
+                Assert(Native.RegisterHotKey(h,95,0x4000u|probe.Bindings[Hotkey.Scan].Mods,0x75),"F6 free during flight"); Native.UnregisterHotKey(h,95);
+                app.State.Use(new ScanResult{Position=baseView,Start=new P(160,400),End=new P(750,400),DirectionKnown=true});
                 view.RouteKey(Hotkey.Landing,new D(x+500,y+400));
                 Assert(app.State.Answer.Jump==new P(260,400),"route on screen");
                 SendMessage(h,Native.WmHotkey,new IntPtr(3),IntPtr.Zero);
@@ -684,13 +700,11 @@ namespace JumpLine
                 Assert(Near(app.State.DirectMeters,500),"500m desktop");
                 SendMessage(h,Native.WmHotkey,new IntPtr(2),IntPtr.Zero);
                 Assert(app.State.MeasureCount==0 && app.State.Answer.Jump==new P(260,400),"F2 keeps flight");
-                SendMessage(h,Native.WmHotkey,new IntPtr(18),IntPtr.Zero);
-                Assert(app.State.Answer.Jump==new P(740,400),"WM_HOTKEY reverse");
                 SendMessage(h,Native.WmHotkey,new IntPtr(9),IntPtr.Zero);
                 Assert(!view.IsVisible && !view.KeyWindow.IsVisible && app.Active,"hidden");
                 Chord wake=probe.Bindings[Hotkey.Toggle];
                 Assert(!Native.RegisterHotKey(h,96,0x4000|wake.Mods,wake.KeyCode),"wake remains registered");
-                Assert(Native.RegisterHotKey(h,95,0x4000u|probe.Bindings[Hotkey.Scan].Mods,0x73),"F4 free when hidden");
+                Assert(Native.RegisterHotKey(h,95,0x4000u|probe.Bindings[Hotkey.Scan].Mods,0x75),"F6 free when hidden");
                 Native.UnregisterHotKey(h,95);
                 var scan=view.Capture;
                 // A closed map or a cropped map may have no readable endpoints.
@@ -700,7 +714,7 @@ namespace JumpLine
                 simulated=new Placement{Map=RoomMap.All[0],Side=4800,X=-450,Y=-300};
                 Until(()=>app.State.Scale>.5,"live zoom");
                 Assert((app.State.Target.Value-new P(550,500)).Length<.01,"target follows");
-                Assert((app.State.Answer.Jump-new P(1030,500)).Length<.01,"reversed jump follows");
+                Assert((app.State.Answer.Jump-new P(70,500)).Length<.01,"jump follows");
                 var zoom=simulated;
                 bool panelOpen=true;
                 view.Watch.PanelSample=delegate { return panelOpen; };
@@ -711,7 +725,7 @@ namespace JumpLine
                 Assert(view.Watch.Running && app.State.Target.HasValue && app.State.Answer==null,"wait for terrain");
                 simulated=zoom;
                 Until(()=>app.State.Answer!=null,"reacquire same position");
-                Assert((app.State.Answer.Jump-new P(1030,500)).Length<.01,"preserve jump after dropout");
+                Assert((app.State.Answer.Jump-new P(70,500)).Length<.01,"preserve jump after dropout");
                 panelOpen=false;
                 simulated=null;
                 Until(()=>!view.IsVisible && !view.Watch.Running,"flight auto hide");
@@ -755,7 +769,7 @@ namespace JumpLine
                 app.Rooms.Watch.Sample=normalRoomSample;
                 SendMessage(h,Native.WmHotkey,new IntPtr(9),IntPtr.Zero);
                 Until(()=>view.IsVisible && view.KeyWindow.IsVisible && app.State.Answer!=null,"restore after rooms");
-                Assert(app.State.Answer.Jump==new P(740,400),"switching rooms keeps records");
+                Assert(app.State.Answer.Jump==new P(260,400),"switching rooms keeps records");
                 SendMessage(h,Native.WmHotkey,new IntPtr(10),IntPtr.Zero);
                 Assert(app.State.Calibrated && app.State.Answer==null,"clear");
                 view.Capture=scan;
@@ -807,15 +821,15 @@ namespace JumpLine
                 probe.Bindings=KeyMap.Preset(true);
                 Assert(probe.Claim()==null,"alternative keys");
                 probe.Release(false);
-                Assert(Native.RegisterHotKey(h,96,0x4002,0x76),"claim Ctrl+F7 for conflict");
-                Assert(probe.Claim()=="Ctrl+F7","report conflicting key");
+                Assert(Native.RegisterHotKey(h,96,0x4002,0x71),"claim Ctrl+F2 for conflict");
+                Assert(probe.Claim()=="Ctrl+F2","report conflicting key");
                 Native.UnregisterHotKey(h,96);
                 Assert(probe.Claim()==null,"recover after conflict");
                 probe.Release(false);
                 // Exercise routed WPF input and Win32 registrations without sending keystrokes to other apps.
                 app.ReadModifiers=()=>System.Windows.Input.ModifierKeys.None;
                 var rows=app.Get<StackPanel>("KeyRows");
-                var scanKey=(Button)((Grid)rows.Children[1]).Children[1];
+                var scanKey=(Button)((Grid)rows.Children[0]).Children[1];
                 Action<System.Windows.Input.Key> press=delegate(System.Windows.Input.Key key) {
                     var e=new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
                         HwndSource.FromHwnd(h),0,key){RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent};
@@ -824,11 +838,11 @@ namespace JumpLine
                 };
                 scanKey.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 press(System.Windows.Input.Key.Escape);
-                Assert((string)scanKey.Content=="F6","Escape cancels key");
+                Assert((string)scanKey.Content=="F1","Escape cancels key");
                 scanKey.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 press(System.Windows.Input.Key.F11);
                 Assert((string)scanKey.Content=="F11","preview key capture");
-                var measureKey=(Button)((Grid)rows.Children[3]).Children[1];
+                var measureKey=(Button)((Grid)rows.Children[2]).Children[1];
                 measureKey.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 app.ReadModifiers=()=>System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift;
                 press(System.Windows.Input.Key.K);
@@ -848,7 +862,7 @@ namespace JumpLine
                 Assert(app.Get<TextBlock>("Key6").Text=="F11","save custom profile");
                 Click(app,"Start"); Pump();
                 Assert(calls==6 && app.Active && !Native.RegisterHotKey(h,97,0x4000,0x7A),"resume scan and F11 registered");
-                Assert(Native.RegisterHotKey(h,98,0x4000|wake.Mods,0x75),"old scan released");
+                Assert(Native.RegisterHotKey(h,98,0x4000|wake.Mods,0x70),"old scan released");
                 Native.UnregisterHotKey(h,98);
                 SendMessage(h,Native.WmHotkey,new IntPtr(Hotkey.Scan),IntPtr.Zero);
                 Until(()=>calls==7,"custom scan action");
@@ -877,11 +891,12 @@ namespace JumpLine
             Grid host=new Grid();
             host.Children.Add(new Image { Source=reference, Stretch=Stretch.Fill }); host.Children.Add(layer);
             Render(host,1920,1080,"automatic");
-            model.Use(new ScanResult{Start=new P(100,100),End=new P(600,600),Kilometre=200});
+            var pendingView=new Placement{Map=RoomMap.All[0],Side=1080};
+            model.Use(new ScanResult{Position=pendingView,Start=new P(100,100),End=new P(600,600),Kilometre=200});
             model.Take(Hotkey.Landing,new P(250,200));
             Assert(model.Pending && model.Answer==null,"ambiguous direction withheld");
-            model.Take(Hotkey.Route,new P(120,120));
-            Assert(model.B.Value.X==100 && model.Answer!=null,"manual direction");
+            model.Rescan(new ScanResult{Position=pendingView,Start=new P(100,100),End=new P(600,600),Kilometre=200,DirectionKnown=true});
+            Assert(!model.Pending && model.Answer!=null,"automatic direction confirmation");
             using(var empty=new System.Drawing.Bitmap(1280,720)) model.Use(MapScan.Read(empty));
             Assert(!model.Calibrated && !model.A.HasValue && model.Answer==null,"do not retain stale geometry");
             Console.WriteLine("Map scan OK");
@@ -1087,7 +1102,7 @@ namespace JumpLine
                 {
                     first=read; f.Rescan(first);
                     Assert(f.MeasureCount==0 && f.Pending,"new flight awaiting direction");
-                    f.Take(Hotkey.Route,new P(1040,1050));
+                    f.Pending=false;
                     f.Take(7,new P(970,510));
                     f.Take(3,new P(800,400)); f.Take(3,new P(800+300*f.Scale,400));
                     f.Take(3,new P(800+300*f.Scale,400+400*f.Scale));
@@ -1292,5 +1307,3 @@ namespace JumpLine
         }
     }
 }
-
-

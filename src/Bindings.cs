@@ -54,12 +54,28 @@ namespace JumpLine
         internal static KeyMap Preset(bool ctrl)
         {
             var map=new KeyMap();
+            uint mods=ctrl?2u:0u;
             foreach(int id in Hotkey.All)
             {
-                int f=id>10 ? id-10 : id;
-                map.bindings.Add(id,new Chord((uint)(0x6F+f),(ctrl?2u:0u)|(id>10?4u:0u)));
+                map.bindings.Add(id,DefaultChord(id,mods));
             }
             return map;
+        }
+        private static Chord DefaultChord(int id,uint mods)
+        {
+            switch(id)
+            {
+                case Hotkey.Rooms: return new Chord(0x74,mods);          // F5
+                case Hotkey.Scan: return new Chord(0x70,mods);           // F1
+                case Hotkey.Landing: return new Chord(0x71,mods);        // F2
+                case Hotkey.Measure: return new Chord(0x72,mods);        // F3
+                case Hotkey.UndoMeasure: return new Chord(0x72,mods|4u); // Shift+F3
+                case Hotkey.ClearMeasure: return new Chord(0x73,mods);   // F4
+                case Hotkey.Toggle: return new Chord(0x78,mods);         // F9
+                case Hotkey.MoveHud: return new Chord(0x78,mods|4u);     // Shift+F9
+                case Hotkey.Clear: return new Chord(0x79,mods);          // F10
+                default: throw new ArgumentOutOfRangeException("id");
+            }
         }
         internal KeyMap Copy()
         {
@@ -82,7 +98,7 @@ namespace JumpLine
             try
             {
                 string[] lines=File.ReadAllLines(file);
-                if(lines.Length!=Hotkey.All.Length+1 ||
+                if(lines.Length<Hotkey.All.Length+1 ||
                     (lines[0]!="Plain" && lines[0]!="Control" && lines[0]!="Custom")) throw new InvalidDataException();
                 var map=new KeyMap();
                 for(int i=1;i<lines.Length;i++)
@@ -90,12 +106,14 @@ namespace JumpLine
                     string[] row=lines[i].Split(',');
                     int id; uint key,mods;
                     if(row.Length!=3 || !int.TryParse(row[0],out id) || !uint.TryParse(row[1],out key) ||
-                        !uint.TryParse(row[2],out mods) || Array.IndexOf(Hotkey.All,id)<0 ||
-                        map.bindings.ContainsKey(id)) throw new InvalidDataException();
+                        !uint.TryParse(row[2],out mods)) throw new InvalidDataException();
+                    if(id==8 || id==18) continue; // removed 修正航线 / 反转航向 entries in older configs
+                    if(Array.IndexOf(Hotkey.All,id)<0 || map.bindings.ContainsKey(id)) throw new InvalidDataException();
                     var chord=new Chord(key,mods);
                     if(!chord.Valid || map.bindings.ContainsValue(chord)) throw new InvalidDataException();
                     map.bindings.Add(id,chord);
                 }
+                if(map.bindings.Count!=Hotkey.All.Length) throw new InvalidDataException();
                 mode=lines[0];
                 return map;
             }

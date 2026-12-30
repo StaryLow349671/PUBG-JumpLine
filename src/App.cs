@@ -13,7 +13,7 @@ using Screen = System.Windows.Forms.Screen;
 [assembly: AssemblyTitle("航线尺 · JumpLine")]
 [assembly: AssemblyDescription("自动识别地图网格和航向的跳点计算工具")]
 [assembly: AssemblyProduct("JumpLine")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace JumpLine
@@ -111,7 +111,6 @@ namespace JumpLine
             optBox.Checked+=syncOpt;
             optBox.Unchecked+=syncOpt;
             Get<Button>("Restore").Click += delegate { Practice.DemoReset(); };
-            Get<Button>("Reverse").Click += delegate { Practice.Model.Take(Hotkey.Reverse,new Point()); Practice.Refresh(); };
             Get<Button>("More").Click+=delegate { ShowPage("Details"); };
             Get<Button>("Back").Click+=delegate { ShowPage("Shortcuts"); };
             Get<Button>("Try").Click+=delegate { ShowPage("Demo"); };

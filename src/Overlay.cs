@@ -186,7 +186,7 @@ namespace JumpLine
         internal void RouteKey(int key, System.Drawing.Point cursor)
         {
             if (key == Hotkey.MoveHud) { Canvas.Corner=(Canvas.Corner+1)%4; Present(); return; }
-            if (!Area.Contains(cursor) && (key==Hotkey.Landing || key==Hotkey.Route || key==Hotkey.Measure))
+            if (!Area.Contains(cursor) && (key==Hotkey.Landing || key==Hotkey.Measure))
             {
                 Canvas.Model.Error = "请在地图所在屏幕取点，或重新识别地图";
                 Canvas.Refresh();
@@ -200,9 +200,10 @@ namespace JumpLine
     internal static class Hotkey
     {
         internal const int ClearMeasure=2, Measure=3, UndoMeasure=Measure+10;
-        internal const int Rooms=5, Scan=6, Landing=7, Route=8, Toggle=9, Clear=10;
-        internal const int Reverse=Route+10, MoveHud=Toggle+10;
-        internal static readonly int[] All={Rooms,Scan,Landing,Measure,UndoMeasure,ClearMeasure,Route,Reverse,Toggle,MoveHud,Clear};
+        internal const int Rooms=5, Scan=6, Landing=7, Toggle=9, Clear=10;
+        internal const int MoveHud=Toggle+10;
+        // Keep the key editor and configuration order aligned with the default F-key number.
+        internal static readonly int[] All={Scan,Landing,Measure,UndoMeasure,ClearMeasure,Rooms,Toggle,MoveHud,Clear};
         internal static string Title(int id)
         {
             switch(id)
@@ -213,8 +214,6 @@ namespace JumpLine
                 case Measure: return "测距加点";
                 case UndoMeasure: return "撤销测距点";
                 case ClearMeasure: return "清空测距";
-                case Route: return "修正航线";
-                case Reverse: return "反转航向";
                 case Toggle: return "唤回或隐藏航线";
                 case MoveHud: return "移动提示框";
                 case Clear: return "清空航线和落点";
