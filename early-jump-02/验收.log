@@ -1,0 +1,512 @@
+Jump radius OK: 540 cases, 800 then 1200, Karakin only 600, reverse and zoom
+Ruler OK: 45 map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m
+Geometry OK: 52597 checks
+Grid responses OK: all 261121 neighbour pairs
+Airport direct glide OK: d=579 R=887, 198 km/h, bar + cues + fixed
+Plane tracker, dynamic optimal jump, single countdown and previews OK
+Early 02 OK: 15606 geometry checks, toggle, zoom, ETA 1025, cues 3/2/1/0 and clear
+Effective curve OK: 649..901 m, 1 m steps, jump displacement <10 m per step
+Hidden switch 1025 -> 900 m: rescan, cues 3/2/1/0 exactly once, timing within one 20 ms tick
+Rescan OK: hidden mode/ETA, 13s loss, F1 relock, 181s expiry, stale frames, reverse heading
+Key profiles OK: save, reload, switch, swap, cancel, reset, invalid file, legacy route entries
+Local scan/target/wake: F1/F2/F9
+Jump radius OK: 540 cases, 800 then 1200, Karakin only 600, reverse and zoom
+Ruler OK: 45 map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m
+Geometry OK: 52597 checks
+Close lifecycle, immediate mutex release, abandoned recovery and hotkey teardown OK
+False lock 66 -> 140 m/s, outlier, stale frame, timeout and rearm OK
+Stale fit, search budget and rearmed audio OK
+Countdown HUD: 8 images and crops, stationary marker, launch and round reset OK
+Countdown audio: normal, paint, skipped tick, alt-tab, rebound OK
+Handoff, clock continuity, sustained slowdown and static preflight OK
+taego start=1 seed=-1 hits=30 v=137.9 prediction=33.04 arrival event=33.000
+rondo start=1 seed=-2 hits=46 v=139.7 prediction=20.48 arrival event=20.400
+rondo start=1 seed=-3 hits=46 v=139.7 prediction=20.48 arrival event=20.400
+rondo start=1 seed=-4 hits=46 v=139.7 prediction=20.48 arrival event=20.400
+rondo start=1 seed=-5 hits=46 v=139.7 prediction=20.48 arrival event=20.400
+rondo start=1 seed=-1 hits=50 v=139.9 prediction=20.48 arrival event=20.400
+rondo start=2 seed=-1 hits=49 v=139.7 prediction=20.48 arrival event=20.500
+rondo start=3 seed=-1 hits=48 v=139.7 prediction=20.48 arrival event=20.400
+rondo start=4 seed=-1 hits=47 v=139.7 prediction=20.48 arrival event=20.500
+rondo start=5 seed=-1 hits=46 v=139.6 prediction=20.48 arrival event=20.500
+rondo start=6 seed=-1 hits=45 v=139.7 prediction=20.48 arrival event=20.500
+rondo start=7 seed=-1 hits=44 v=139.6 prediction=20.49 arrival event=20.500
+rondo start=8 seed=-1 hits=43 v=139.7 prediction=20.48 arrival event=20.400
+rondo start=9 seed=-1 hits=40 v=138.8 prediction=20.50 arrival event=20.500
+rondo start=10 seed=-1 hits=40 v=138.8 prediction=20.50 arrival event=20.500
+rondo start=11 seed=-1 hits=40 v=138.8 prediction=20.50 arrival event=20.500
+rondo start=12 seed=-1 hits=39 v=138.7 prediction=20.49 arrival event=20.500
+rondo start=13 seed=-1 hits=40 v=139.5 prediction=20.49 arrival event=20.500
+rondo start=14 seed=-1 hits=37 v=138.8 prediction=20.49 arrival event=20.500
+rondo start=15 seed=-1 hits=36 v=138.8 prediction=20.49 arrival event=20.500
+rondo start=16 seed=-1 hits=35 v=138.7 prediction=20.49 arrival event=20.500
+rondo start=17 seed=-1 hits=34 v=138.7 prediction=20.49 arrival event=20.500
+rondo start=18 seed=-1 hits=33 v=138.6 prediction=20.50 arrival event=20.500
+rondo start=19 seed=-1 hits=32 v=139.4 prediction=20.48 arrival event=20.400
+rondo start=20 seed=-1 hits=31 v=139.2 prediction=20.49 arrival event=20.500
+rondo start=21 seed=-1 hits=30 v=139.4 prediction=20.47 arrival event=20.400
+rondo start=22 seed=-1 hits=29 v=139.2 prediction=20.49 arrival event=20.500
+rondo start=23 seed=-1 hits=28 v=138.8 prediction=20.49 arrival event=20.500
+rondo start=24 seed=-1 hits=27 v=139.6 prediction=20.47 arrival event=20.400
+rondo start=1 seed=1800 hits=50 v=139.9 prediction=20.48 arrival event=20.400
+rondo start=1 seed=2200 hits=50 v=139.9 prediction=20.48 arrival event=20.400
+rondo start=1 seed=2600 hits=50 v=139.9 prediction=20.48 arrival event=20.400
+rondo start=1 seed=3000 hits=50 v=139.9 prediction=20.48 arrival event=20.400
+rondo start=1 seed=3500 hits=50 v=139.9 prediction=20.48 arrival event=20.400
+rondo start=1 seed=4000 hits=50 v=139.9 prediction=20.48 arrival event=20.400
+rondo start=1 seed=5000 hits=50 v=139.9 prediction=20.48 arrival event=20.400
+rondo start=1 seed=6000 hits=50 v=139.9 prediction=20.48 arrival event=20.400
+Jump radius OK: 540 cases, 800 then 1200, Karakin only 600, reverse and zoom
+Ruler OK: 45 map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m
+Geometry OK: 52597 checks
+Video minimap t= 1s s=-14.3m score=0.807 box=1597,755,248 locked=False v=0.0
+Video minimap t= 2s s=131.7m score=0.855 box=1597,755,248 locked=False v=0.0
+Video minimap t= 3s s=279.7m score=0.843 box=1597,755,248 locked=True v=140.0
+Video minimap t= 4s s=397.7m score=0.811 box=1597,755,248 locked=True v=140.0
+Video minimap t= 5s s=544.7m score=0.798 box=1597,755,248 locked=True v=140.0
+Video minimap t= 6s s=692.2m score=0.843 box=1597,755,248 locked=True v=140.0
+Video minimap t= 7s s=838.5m score=0.886 box=1597,755,248 locked=True v=140.0
+Video minimap t= 8s s=972.5m score=0.856 box=1597,755,248 locked=True v=140.0
+Video minimap t= 9s s=1120.3m score=0.843 box=1597,755,248 locked=True v=140.0
+Video minimap t=10s s=1251.5m score=0.757 box=1597,755,248 locked=True v=140.0
+Video minimap t=11s s=1399.5m score=0.768 box=1597,755,248 locked=True v=140.0
+Video minimap t=12s s=1562.0m score=0.800 box=1597,755,248 locked=True v=140.0
+Video minimap t=13s s=1677.9m score=0.819 box=1597,755,248 locked=True v=140.0
+Video minimap t=14s miss/off-plane
+Video minimap t=15s miss/off-plane
+Video minimap t=16s s=2121.7m score=0.767 box=1597,755,248 locked=True v=140.0
+Video minimap t=17s miss/off-plane
+Video minimap t=18s miss/off-plane
+Video minimap t=19s miss/off-plane
+Video minimap t=20s s=2667.7m score=0.750 box=1597,755,248 locked=True v=140.0
+Video minimap t=21s miss/off-plane
+Video minimap t=22s s=2947.7m score=0.711 box=1597,755,248 locked=True v=140.0
+Video minimap t=23s miss/off-plane
+Video minimap t=24s miss/off-plane
+Video bigmap b_04.png (t=16.25s): s=2142.7m vs pred=2142.7m (diff=0.0m) score=52.7
+Video bigmap b_05.png (t=16.75s): s=2205.3m vs pred=2212.7m (diff=7.4m) score=55.5
+Video bigmap b_06.png: map not located
+Video bigmap b_07.png: map not located
+Video bigmap b_08.png: map not located
+Real video plane verification OK: minimap=16 hits, bigmap=2 hits, v=140.00 m/s, RMS=10.3 m
+Base airport curve unchanged (401 distances).
+Raw early-jump inputs match split_v4 (26 rows). Applied curve saved in effective-curve.csv.
+62332 side=1076.00 origin=0.00,0.00
+0.000  big  S=NaN v=0.0 eta=NaN prediction=NaN
+0.253  big  S=NaN v=0.0 eta=NaN prediction=NaN
+0.503  big  S=NaN v=0.0 eta=NaN prediction=NaN
+0.753  big  S=NaN v=0.0 eta=NaN prediction=NaN
+1.006  big  S=NaN v=0.0 eta=NaN prediction=NaN
+1.264  big  S=NaN v=0.0 eta=NaN prediction=NaN
+1.518  big  S=NaN v=0.0 eta=NaN prediction=NaN
+1.768  big  S=NaN v=0.0 eta=NaN prediction=NaN
+2.004  big  S=NaN v=0.0 eta=NaN prediction=NaN
+2.254  big  S=NaN v=0.0 eta=NaN prediction=NaN
+2.504  big  S=NaN v=0.0 eta=NaN prediction=NaN
+2.754  big  S=NaN v=0.0 eta=NaN prediction=NaN
+3.004  big  S=245.4 v=0.0 eta=NaN prediction=NaN
+3.260  big  S=NaN v=0.0 eta=NaN prediction=NaN
+3.505  big  S=NaN v=0.0 eta=NaN prediction=NaN
+3.757  big  S=NaN v=0.0 eta=NaN prediction=NaN
+4.012  big  S=NaN v=0.0 eta=NaN prediction=NaN
+4.253  big  S=NaN v=0.0 eta=NaN prediction=NaN
+4.508  big  S=NaN v=0.0 eta=NaN prediction=NaN
+4.758  big  S=NaN v=0.0 eta=NaN prediction=NaN
+5.010  big  S=NaN v=0.0 eta=NaN prediction=NaN
+5.260  big  S=NaN v=0.0 eta=NaN prediction=NaN
+5.505  big  S=NaN v=0.0 eta=NaN prediction=NaN
+8.267  big  S=NaN v=0.0 eta=NaN prediction=NaN
+8.502  big  S=NaN v=0.0 eta=NaN prediction=NaN
+8.750  big  S=1040.9 v=0.0 eta=NaN prediction=NaN
+9.005  big  S=NaN v=0.0 eta=NaN prediction=NaN
+9.253  big  S=NaN v=0.0 eta=NaN prediction=NaN
+9.517  big  S=NaN v=0.0 eta=NaN prediction=NaN
+10.512  mini S=1270.6 v=0.0 eta=NaN prediction=NaN
+10.762  mini S=1318.6 v=140.0 eta=8.69 prediction=19.457
+11.012  mini S=1337.6 v=140.0 eta=8.44 prediction=19.457
+11.262  mini S=1384.1 v=140.0 eta=8.24 prediction=19.503
+11.512  mini S=1401.1 v=140.0 eta=7.98 prediction=19.489
+11.762  mini S=1449.8 v=140.0 eta=7.76 prediction=19.519
+12.008  mini S=1496.2 v=140.0 eta=7.51 prediction=19.519
+12.265  mini S=1514.3 v=140.0 eta=7.24 prediction=19.504
+12.509  mini S=1562.4 v=140.0 eta=7.01 prediction=19.519
+12.758  mini S=1581.2 v=140.0 eta=6.76 prediction=19.519
+13.008  mini S=1628.1 v=140.0 eta=6.53 prediction=19.534
+13.265  mini S=1672.2 v=140.0 eta=6.25 prediction=19.519
+13.511  mini S=1694.6 v=140.0 eta=5.99 prediction=19.505
+13.751  mini S=1738.3 v=140.4 eta=5.77 prediction=19.519
+14.006  mini S=1760.6 v=140.4 eta=5.48 prediction=19.483
+14.257  mini S=1804.2 v=140.6 eta=5.24 prediction=19.496
+14.500  mini S=1824.4 v=140.1 eta=4.97 prediction=19.474
+14.764  mini S=1872.3 v=140.0 eta=4.74 prediction=19.500
+15.018  mini S=1915.8 v=140.7 eta=4.48 prediction=19.503
+15.254  mini S=1937.2 v=140.7 eta=4.23 prediction=19.480
+15.507  mini S=1982.8 v=140.9 eta=3.97 prediction=19.480
+15.751  mini S=2003.1 v=140.3 eta=3.71 prediction=19.462
+16.017  mini S=2049.2 v=140.2 eta=3.47 prediction=19.485
+16.251  mini S=2070.0 v=139.7 eta=3.24 prediction=19.489
+16.510  mini S=2114.8 v=139.6 eta=3.00 prediction=19.509
+16.760  mini S=2135.0 v=138.9 eta=2.76 prediction=19.516
+17.014  mini S=2172.8 v=138.4 eta=2.53 prediction=19.541
+17.253  mini S=2217.3 v=138.5 eta=2.32 prediction=19.570
+17.501  mini S=2239.9 v=138.4 eta=2.06 prediction=19.565
+17.756  mini S=2283.4 v=138.5 eta=1.82 prediction=19.580
+18.008  mini S=2314.4 v=138.6 eta=1.57 prediction=19.578
+18.266  mini S=2350.1 v=138.4 eta=1.31 prediction=19.577
+18.509  mini S=2379.6 v=138.1 eta=1.07 prediction=19.580
+18.761  mini S=2416.1 v=137.6 eta=0.84 prediction=19.599
+19.016  mini S=2461.3 v=137.5 eta=0.60 prediction=19.616
+19.256  mini S=2482.1 v=137.1 eta=0.36 prediction=19.618
+19.517  mini S=2526.5 v=137.0 eta=0.11 prediction=19.629
+19.759  mini S=NaN v=137.0 eta=-0.14 prediction=19.624
+20.013  mini S=NaN v=137.0 eta=-0.39 prediction=19.624
+20.260  mini S=NaN v=137.0 eta=-0.64 prediction=19.624
+Flight 62332: hits=39 speed=137.0..140.9 maxRebound=0.000 marks=3,2,1,0 arrival=19.560 reference~19.50
+61758 side=1076.00 origin=0.00,0.00
+16.891  mini S=NaN v=0.0 eta=NaN prediction=NaN
+17.130  mini S=-333.7 v=0.0 eta=NaN prediction=NaN
+17.384  mini S=-297.7 v=0.0 eta=NaN prediction=NaN
+17.637  mini S=-277.7 v=0.0 eta=NaN prediction=NaN
+17.879  mini S=NaN v=0.0 eta=NaN prediction=NaN
+18.143  mini S=NaN v=0.0 eta=NaN prediction=NaN
+18.384  mini S=-167.7 v=140.0 eta=3.56 prediction=21.947
+18.633  mini S=-120.1 v=140.0 eta=3.31 prediction=21.947
+18.891  mini S=-103.2 v=140.0 eta=3.02 prediction=21.913
+19.145  mini S=-58.4 v=140.0 eta=2.80 prediction=21.947
+19.386  mini S=-16.6 v=140.0 eta=2.58 prediction=21.962
+19.634  mini S=5.5 v=140.0 eta=2.30 prediction=21.937
+19.891  mini S=48.1 v=140.0 eta=2.07 prediction=21.962
+20.128  mini S=70.2 v=140.0 eta=1.83 prediction=21.955
+20.378  mini S=114.2 v=140.0 eta=1.58 prediction=21.962
+20.640  mini S=156.9 v=140.0 eta=1.32 prediction=21.962
+20.879  mini S=182.4 v=140.0 eta=1.08 prediction=21.962
+21.140  mini S=220.9 v=140.0 eta=0.82 prediction=21.962
+21.381  mini S=242.7 v=140.0 eta=0.58 prediction=21.962
+21.632  mini S=306.8 v=140.6 eta=0.34 prediction=21.969
+21.876  mini S=328.6 v=140.8 eta=0.08 prediction=21.956
+22.128  mini S=372.6 v=141.1 eta=-0.17 prediction=21.953
+22.383  mini S=NaN v=141.1 eta=-0.44 prediction=21.944
+22.643  mini S=NaN v=141.1 eta=-0.70 prediction=21.944
+22.876  mini S=NaN v=141.1 eta=-0.93 prediction=21.944
+Flight 61758: hits=19 speed=140.0..141.1 maxRebound=0.000 marks=3,2,1,0 arrival=21.880 reference~22.05
+61758-alt side=1076.00 origin=0.00,0.00
+17.007  mini S=NaN v=0.0 eta=NaN prediction=NaN
+17.264  mini S=-319.7 v=0.0 eta=NaN prediction=NaN
+17.502  mini S=-297.7 v=0.0 eta=NaN prediction=NaN
+17.754  mini S=-253.7 v=0.0 eta=NaN prediction=NaN
+18.003  mini S=NaN v=0.0 eta=NaN prediction=NaN
+18.260  mini S=-189.7 v=0.0 eta=NaN prediction=NaN
+18.508  mini S=-145.7 v=140.0 eta=3.46 prediction=21.966
+18.751  mini S=-122.1 v=140.0 eta=3.21 prediction=21.966
+19.018  mini S=-82.2 v=140.0 eta=2.97 prediction=21.990
+19.252  mini S=-41.4 v=140.0 eta=2.75 prediction=22.005
+19.514  mini S=-16.0 v=140.0 eta=2.47 prediction=21.985
+19.751  mini S=24.5 v=140.0 eta=2.25 prediction=22.005
+20.010  mini S=70.7 v=140.0 eta=1.98 prediction=21.990
+20.266  mini S=90.6 v=139.7 eta=1.71 prediction=21.976
+20.507  mini S=133.9 v=139.7 eta=1.49 prediction=21.996
+20.758  mini S=181.1 v=140.1 eta=1.22 prediction=21.981
+21.001  mini S=222.3 v=140.6 eta=0.97 prediction=21.970
+21.266  mini S=241.9 v=140.6 eta=0.68 prediction=21.949
+21.511  mini S=286.8 v=141.2 eta=0.43 prediction=21.946
+21.755  mini S=308.6 v=141.3 eta=0.18 prediction=21.935
+22.016  mini S=347.2 v=141.3 eta=-0.08 prediction=21.936
+22.253  mini S=NaN v=141.3 eta=-0.32 prediction=21.936
+22.514  mini S=NaN v=141.3 eta=-0.58 prediction=21.936
+22.760  mini S=NaN v=141.3 eta=-0.82 prediction=21.936
+23.000  mini S=NaN v=141.3 eta=-1.06 prediction=21.936
+Flight 61758-alt: hits=19 speed=139.7..141.3 maxRebound=0.000 marks=3,2,1,0 arrival=21.860 reference~22.05
+6624 side=1080.00 origin=-24.87,-2.43
+5.258  big  S=2360.2 v=0.0 eta=NaN prediction=NaN
+5.509  big  S=2375.0 v=0.0 eta=NaN prediction=NaN
+5.755  big  S=2426.9 v=0.0 eta=NaN prediction=NaN
+6.005  big  S=2456.5 v=0.0 eta=NaN prediction=NaN
+6.255  big  S=2500.9 v=0.0 eta=NaN prediction=NaN
+6.505  big  S=2530.6 v=0.0 eta=NaN prediction=NaN
+6.755  big  S=2567.6 v=0.0 eta=NaN prediction=NaN
+7.005  big  S=NaN v=0.0 eta=NaN prediction=NaN
+7.254  big  S=NaN v=0.0 eta=NaN prediction=NaN
+7.505  big  S=NaN v=0.0 eta=NaN prediction=NaN
+7.755  big  S=NaN v=0.0 eta=NaN prediction=NaN
+8.014  big  S=NaN v=0.0 eta=NaN prediction=NaN
+8.634  mini S=2821.6 v=140.0 eta=0.60 prediction=9.238
+8.886  mini S=NaN v=140.0 eta=0.35 prediction=9.238
+9.130  mini S=NaN v=140.0 eta=0.11 prediction=9.238
+9.380  mini S=NaN v=140.0 eta=-0.14 prediction=9.238
+9.634  mini S=NaN v=140.0 eta=-0.40 prediction=9.238
+9.876  mini S=NaN v=140.0 eta=-0.64 prediction=9.238
+10.126  mini S=NaN v=140.0 eta=-0.89 prediction=9.238
+Flight 6624: hits=8 speed=140.0..140.0 maxRebound=0.000 marks=0 arrival=9.160 reference~9.22
+62332 side=1076.00 origin=0.00,0.00
+0.000  big  S=NaN v=0.0 eta=NaN prediction=NaN
+0.253  big  S=NaN v=0.0 eta=NaN prediction=NaN
+0.503  big  S=NaN v=0.0 eta=NaN prediction=NaN
+0.753  big  S=NaN v=0.0 eta=NaN prediction=NaN
+1.006  big  S=NaN v=0.0 eta=NaN prediction=NaN
+1.264  big  S=NaN v=0.0 eta=NaN prediction=NaN
+1.518  big  S=NaN v=0.0 eta=NaN prediction=NaN
+1.768  big  S=NaN v=0.0 eta=NaN prediction=NaN
+2.004  big  S=NaN v=0.0 eta=NaN prediction=NaN
+2.254  big  S=NaN v=0.0 eta=NaN prediction=NaN
+2.504  big  S=NaN v=0.0 eta=NaN prediction=NaN
+2.754  big  S=NaN v=0.0 eta=NaN prediction=NaN
+3.004  big  S=245.4 v=0.0 eta=NaN prediction=NaN
+3.260  big  S=NaN v=0.0 eta=NaN prediction=NaN
+3.505  big  S=NaN v=0.0 eta=NaN prediction=NaN
+3.757  big  S=NaN v=0.0 eta=NaN prediction=NaN
+4.012  big  S=NaN v=0.0 eta=NaN prediction=NaN
+4.253  big  S=NaN v=0.0 eta=NaN prediction=NaN
+4.508  big  S=NaN v=0.0 eta=NaN prediction=NaN
+4.758  big  S=NaN v=0.0 eta=NaN prediction=NaN
+5.010  big  S=NaN v=0.0 eta=NaN prediction=NaN
+5.260  big  S=NaN v=0.0 eta=NaN prediction=NaN
+5.505  big  S=NaN v=0.0 eta=NaN prediction=NaN
+8.267  big  S=NaN v=0.0 eta=NaN prediction=NaN
+8.502  big  S=NaN v=0.0 eta=NaN prediction=NaN
+8.750  big  S=1040.9 v=0.0 eta=NaN prediction=NaN
+9.005  big  S=NaN v=0.0 eta=NaN prediction=NaN
+9.253  big  S=NaN v=0.0 eta=NaN prediction=NaN
+9.517  big  S=NaN v=0.0 eta=NaN prediction=NaN
+10.512  mini S=1270.6 v=0.0 eta=NaN prediction=NaN
+10.762  mini S=1318.6 v=140.0 eta=8.69 prediction=19.457
+11.012  mini S=1337.6 v=140.0 eta=8.44 prediction=19.457
+11.262  mini S=1384.1 v=140.0 eta=8.24 prediction=19.503
+11.512  mini S=1401.1 v=140.0 eta=7.98 prediction=19.489
+11.762  mini S=1449.8 v=140.0 eta=7.76 prediction=19.519
+12.008  mini S=1496.2 v=140.0 eta=7.51 prediction=19.519
+12.265  mini S=1514.3 v=140.0 eta=7.24 prediction=19.504
+12.509  mini S=1562.4 v=140.0 eta=7.01 prediction=19.519
+12.758  mini S=1581.2 v=140.0 eta=6.76 prediction=19.519
+13.008  mini S=1628.1 v=140.0 eta=6.53 prediction=19.534
+13.265  mini S=1672.2 v=140.0 eta=6.25 prediction=19.519
+13.511  mini S=1694.6 v=140.0 eta=5.99 prediction=19.505
+13.751  mini S=1738.3 v=140.4 eta=5.77 prediction=19.519
+14.006  mini S=1760.6 v=140.4 eta=5.48 prediction=19.483
+14.257  mini S=1804.2 v=140.6 eta=5.24 prediction=19.496
+14.500  mini S=1824.4 v=140.1 eta=4.97 prediction=19.474
+14.764  mini S=1872.3 v=140.0 eta=4.74 prediction=19.500
+15.018  mini S=1915.8 v=140.7 eta=4.48 prediction=19.503
+15.254  mini S=1937.2 v=140.7 eta=4.23 prediction=19.480
+15.507  mini S=1982.8 v=140.9 eta=3.97 prediction=19.480
+15.751  mini S=2003.1 v=140.3 eta=3.71 prediction=19.462
+16.017  mini S=2049.2 v=140.2 eta=3.47 prediction=19.485
+16.251  mini S=2070.0 v=139.7 eta=3.24 prediction=19.489
+16.510  mini S=2114.8 v=139.6 eta=3.00 prediction=19.509
+16.760  mini S=2135.0 v=138.9 eta=2.76 prediction=19.516
+17.014  mini S=2172.8 v=138.4 eta=2.53 prediction=19.541
+17.253  mini S=2217.3 v=138.5 eta=2.32 prediction=19.570
+17.501  mini S=2239.9 v=138.4 eta=2.06 prediction=19.565
+17.756  mini S=2283.4 v=138.5 eta=1.82 prediction=19.580
+18.008  mini S=2314.4 v=138.6 eta=1.57 prediction=19.578
+18.266  mini S=2350.1 v=138.4 eta=1.31 prediction=19.577
+18.509  mini S=2379.6 v=138.1 eta=1.07 prediction=19.580
+18.761  mini S=2416.1 v=137.6 eta=0.84 prediction=19.599
+19.016  mini S=2461.3 v=137.5 eta=0.60 prediction=19.616
+19.256  mini S=2482.1 v=137.1 eta=0.36 prediction=19.618
+19.517  mini S=2526.5 v=137.0 eta=0.11 prediction=19.629
+19.759  mini S=NaN v=137.0 eta=-0.14 prediction=19.624
+20.013  mini S=NaN v=137.0 eta=-0.39 prediction=19.624
+20.260  mini S=NaN v=137.0 eta=-0.64 prediction=19.624
+Flight 62332-early1025: hits=39 speed=137.0..140.9 maxRebound=0.000 marks=3,2,1,0 arrival=19.560 reference~19.50
+61758 side=1076.00 origin=0.00,0.00
+16.891  mini S=NaN v=0.0 eta=NaN prediction=NaN
+17.130  mini S=-333.7 v=0.0 eta=NaN prediction=NaN
+17.384  mini S=-297.7 v=0.0 eta=NaN prediction=NaN
+17.637  mini S=-277.7 v=0.0 eta=NaN prediction=NaN
+17.879  mini S=NaN v=0.0 eta=NaN prediction=NaN
+18.143  mini S=NaN v=0.0 eta=NaN prediction=NaN
+18.384  mini S=-167.7 v=140.0 eta=3.56 prediction=21.947
+18.633  mini S=-120.1 v=140.0 eta=3.31 prediction=21.947
+18.891  mini S=-103.2 v=140.0 eta=3.02 prediction=21.913
+19.145  mini S=-58.4 v=140.0 eta=2.80 prediction=21.947
+19.386  mini S=-16.6 v=140.0 eta=2.58 prediction=21.962
+19.634  mini S=5.5 v=140.0 eta=2.30 prediction=21.937
+19.891  mini S=48.1 v=140.0 eta=2.07 prediction=21.962
+20.128  mini S=70.2 v=140.0 eta=1.83 prediction=21.955
+20.378  mini S=114.2 v=140.0 eta=1.58 prediction=21.962
+20.640  mini S=156.9 v=140.0 eta=1.32 prediction=21.962
+20.879  mini S=182.4 v=140.0 eta=1.08 prediction=21.962
+21.140  mini S=220.9 v=140.0 eta=0.82 prediction=21.962
+21.381  mini S=242.7 v=140.0 eta=0.58 prediction=21.962
+21.632  mini S=306.8 v=140.6 eta=0.34 prediction=21.969
+21.876  mini S=328.6 v=140.8 eta=0.08 prediction=21.956
+22.128  mini S=372.6 v=141.1 eta=-0.17 prediction=21.953
+22.383  mini S=NaN v=141.1 eta=-0.44 prediction=21.944
+22.643  mini S=NaN v=141.1 eta=-0.70 prediction=21.944
+22.876  mini S=NaN v=141.1 eta=-0.93 prediction=21.944
+Flight 61758-early1025: hits=19 speed=140.0..141.1 maxRebound=0.000 marks=3,2,1,0 arrival=21.880 reference~22.05
+Dynamic jump enabled=True
+Scan/target/wake: F1/F2/F9
+Release window loaded True 440x458
+Jump radius OK: 540 cases, 800 then 1200, Karakin only 600, reverse and zoom
+Ruler OK: 45 map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m
+Geometry OK: 52597 checks
+Jump radius OK: 540 cases, 800 then 1200, Karakin only 600, reverse and zoom
+Ruler OK: 45 map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m
+Geometry OK: 52597 checks
+Overlay: 1920x1079 style=80800A8
+Mini controls OK: real registration, move, hide/restore without rescan, clear stops audio and frees keys
+Ctrl+F1 busy before startup and conflict reported. Testing alternate scan with Ctrl+Shift+F1.
+Desktop OK: display change, new map, zoom-out direction, paused wake, custom wake, editor release
+Desktop capture buffers OK: rotation and cancellation
+Desktop integration OK
+Jump radius OK: 540 cases, 800 then 1200, Karakin only 600, reverse and zoom
+Ruler OK: 45 map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m
+Geometry OK: 52597 checks
+Sanhok crop to full OK: correct direction, retained points, rejected other map and line
+Small maps full OK: Sanhok 270 px/km, Karakin 540 px/km; both directions detected
+Tracking sanhok-zoom zoom=4.005 deviation=2.55px radius=800m
+Tracking karakin-1 zoom=2.101 deviation=0.38px radius=600m
+Tracking karakin-2 zoom=4.004 deviation=0.62px radius=600m
+Tracking karakin-3 zoom=8.012 deviation=0.12px radius=600m
+Tracking karakin-4 zoom=15.996 deviation=1.11px radius=600m
+Tracking karakin-3 zoom=8.012 deviation=0.12px radius=600m
+Tracking karakin-2 zoom=4.004 deviation=0.62px radius=600m
+Tracking karakin-1 zoom=2.101 deviation=0.38px radius=600m
+Small maps round trips OK
+Jump radius OK: 540 cases, 800 then 1200, Karakin only 600, reverse and zoom
+Ruler OK: 45 map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m
+Geometry OK: 52597 checks
+Map scan OK
+Jump radius OK: 540 cases, 800 then 1200, Karakin only 600, reverse and zoom
+Ruler OK: 45 map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m
+Geometry OK: 52597 checks
+fullA: erangel grid=135.00 origin=420.00,0.00 score=0.926
+Grid ruler fullA direct=500.00 path=700.00
+visible pins 15 (587,733) (602,240) (617,469) (763,293) (783,682) (819,497) (857,888) (966,261) (1003,784) (1037,586) (1098,88) (1144,453) (1172,891) (1284,275) (1315,648)
+fullB: erangel grid=135.00 origin=420.00,0.00 score=0.908
+Grid ruler fullB direct=500.00 path=700.00
+visible pins 15 (587,733) (602,240) (617,469) (763,293) (783,682) (819,497) (857,888) (966,261) (1003,784) (1037,586) (1098,88) (1144,453) (1172,891) (1284,275) (1315,648)
+zoomA: erangel grid=283.71 origin=-197.43,-611.91 score=0.880
+Grid ruler zoomA direct=499.98 path=699.98
+visible pins 9 (154,928) (216,374) (524,4) (565,822) (641,432) (1027,1036) (1100,619) (1323,341) (1683,751)
+zoomB: erangel grid=540.43 origin=-919.57,-1746.02 score=0.906
+Grid ruler zoomB direct=499.60 path=699.44
+visible pins 3 (533,985) (677,242) (1552,599)
+zoomC: erangel grid=1079.20 origin=-3220.29,-6601.10 score=0.816
+Grid ruler zoomC direct=500.37 path=700.52
+visible pins 1 (276,497)
+crop: erangel grid=760.00 origin=-3051.80,-3247.80 score=0.952
+Grid ruler crop direct=500.00 path=700.00
+visible pins 1 (424,50)
+Jump radius OK: 540 cases, 800 then 1200, Karakin only 600, reverse and zoom
+Ruler OK: 45 map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m
+Geometry OK: 52597 checks
+Grid 135.00px, measured route deviation 0.00px
+Grid 283.72px, measured route deviation 1.01px
+New user screenshot: max perpendicular separation 0.53px
+120 updates in 1.04s; test frames/s 115.9; CPU median 5.3ms p95 7.3ms
+erangel 1x expected 135.0 px measured 135.0 score=0.74 ok
+erangel 1.2x expected 162.0 px measured 162.0 score=0.73 ok
+erangel 1.6x expected 216.0 px measured 216.0 score=0.77 ok
+erangel 2.102x expected 283.8 px measured 283.9 score=0.75 ok
+erangel 2.8x expected 378.0 px measured 378.0 score=0.70 ok
+erangel 3x expected 405.0 px measured 405.0 score=0.81 ok
+erangel 4x expected 540.0 px measured 540.0 score=0.84 ok
+erangel 5.32x expected 718.2 px measured 718.1 score=0.79 ok
+erangel 8x expected 1080.0 px measured 1080.0 score=0.77 ok
+erangel 10x expected 1350.0 px measured 1350.0 score=0.80 ok
+erangel 12x expected 1620.0 px measured 1620.0 score=0.73 ok
+erangel 14x expected 1890.0 px measured 1890.0 score=0.77 ok
+erangel 16x expected 2160.0 px measured 2160.0 score=0.88 ok
+erangel 8x expected 1080.0 px measured 1080.0 score=0.77 ok
+erangel 1x expected 135.0 px measured 135.0 score=0.74 ok
+miramar 1x expected 135.0 px measured 135.0 score=0.93 ok
+miramar 1.2x expected 162.0 px measured 162.0 score=0.92 ok
+miramar 1.6x expected 216.0 px measured 216.0 score=0.92 ok
+miramar 2.102x expected 283.8 px measured 283.9 score=0.94 ok
+miramar 2.8x expected 378.0 px measured 378.0 score=0.92 ok
+miramar 3x expected 405.0 px measured 405.0 score=0.92 ok
+miramar 4x expected 540.0 px measured 540.0 score=0.95 ok
+miramar 5.32x expected 718.2 px measured 718.1 score=0.95 ok
+miramar 8x expected 1080.0 px measured 1080.0 score=0.88 ok
+miramar 10x expected 1350.0 px measured 1350.0 score=0.93 ok
+miramar 12x expected 1620.0 px measured 1620.0 score=0.94 ok
+miramar 14x expected 1890.0 px measured 1890.0 score=0.94 ok
+miramar 16x expected 2160.0 px measured 2160.0 score=0.94 ok
+miramar 8x expected 1080.0 px measured 1080.0 score=0.88 ok
+miramar 1x expected 135.0 px measured 135.0 score=0.93 ok
+taego 1x expected 135.0 px measured 135.0 score=0.95 ok
+taego 1.2x expected 162.0 px measured 162.0 score=0.94 ok
+taego 1.6x expected 216.0 px measured 216.0 score=0.95 ok
+taego 2.102x expected 283.8 px measured 283.9 score=0.96 ok
+taego 2.8x expected 378.0 px measured 378.0 score=0.93 ok
+taego 3x expected 405.0 px measured 405.0 score=0.94 ok
+taego 4x expected 540.0 px measured 540.0 score=0.95 ok
+taego 5.32x expected 718.2 px measured 718.1 score=0.96 ok
+taego 8x expected 1080.0 px measured 1080.0 score=0.91 ok
+taego 10x expected 1350.0 px measured 1350.0 score=0.93 ok
+taego 12x expected 1620.0 px measured 1620.0 score=0.95 ok
+taego 14x expected 1890.0 px measured 1890.0 score=0.95 ok
+taego 16x expected 2160.0 px measured 2160.2 score=0.93 ok
+taego 8x expected 1080.0 px measured 1080.0 score=0.91 ok
+taego 1x expected 135.0 px measured 135.0 score=0.95 ok
+rondo 1x expected 135.0 px measured 135.0 score=0.93 ok
+rondo 1.2x expected 162.0 px measured 162.0 score=0.92 ok
+rondo 1.6x expected 216.0 px measured 216.0 score=0.92 ok
+rondo 2.102x expected 283.8 px measured 283.8 score=0.95 ok
+rondo 2.8x expected 378.0 px measured 378.0 score=0.93 ok
+rondo 3x expected 405.0 px measured 405.0 score=0.92 ok
+rondo 4x expected 540.0 px measured 540.0 score=0.95 ok
+rondo 5.32x expected 718.2 px measured 718.1 score=0.96 ok
+rondo 8x expected 1080.0 px measured 1080.0 score=0.90 ok
+rondo 10x expected 1350.0 px measured 1350.0 score=0.92 ok
+rondo 12x expected 1620.0 px measured 1619.9 score=0.94 ok
+rondo 14x expected 1890.0 px measured 1890.0 score=0.94 ok
+rondo 16x expected 2160.0 px measured 2160.1 score=0.93 ok
+rondo 8x expected 1080.0 px measured 1080.0 score=0.90 ok
+rondo 1x expected 135.0 px measured 135.0 score=0.93 ok
+vikendi 1x expected 135.0 px measured 135.0 score=0.93 ok
+vikendi 1.2x expected 162.0 px measured 162.0 score=0.93 ok
+vikendi 1.6x expected 216.0 px measured 216.0 score=0.93 ok
+vikendi 2.102x expected 283.8 px measured 283.8 score=0.96 ok
+vikendi 2.8x expected 378.0 px measured 378.0 score=0.94 ok
+vikendi 3x expected 405.0 px measured 405.0 score=0.93 ok
+vikendi 4x expected 540.0 px measured 540.0 score=0.96 ok
+vikendi 5.32x expected 718.2 px measured 718.1 score=0.96 ok
+vikendi 8x expected 1080.0 px measured 1080.0 score=0.91 ok
+vikendi 10x expected 1350.0 px measured 1350.0 score=0.95 ok
+vikendi 12x expected 1620.0 px measured 1620.0 score=0.97 ok
+vikendi 14x expected 1890.0 px measured 1890.1 score=0.96 ok
+vikendi 16x expected 2160.0 px measured 2160.3 score=0.96 ok
+vikendi 8x expected 1080.0 px measured 1080.0 score=0.91 ok
+vikendi 1x expected 135.0 px measured 135.0 score=0.93 ok
+deston 1x expected 135.0 px measured 135.0 score=0.93 ok
+deston 1.2x expected 162.0 px measured 162.0 score=0.93 ok
+deston 1.6x expected 216.0 px measured 216.0 score=0.93 ok
+deston 2.102x expected 283.8 px measured 283.8 score=0.95 ok
+deston 2.8x expected 378.0 px measured 378.0 score=0.94 ok
+deston 3x expected 405.0 px measured 405.0 score=0.92 ok
+deston 4x expected 540.0 px measured 540.0 score=0.95 ok
+deston 5.32x expected 718.2 px measured 718.1 score=0.95 ok
+deston 8x expected 1080.0 px measured 1080.0 score=0.88 ok
+deston 10x expected 1350.0 px measured 1350.0 score=0.92 ok
+deston 12x expected 1620.0 px measured 1620.0 score=0.94 ok
+deston 14x expected 1890.0 px measured 1890.0 score=0.92 ok
+deston 16x expected 2160.0 px measured 2160.0 score=0.92 ok
+deston 8x expected 1080.0 px measured 1080.0 score=0.88 ok
+deston 1x expected 135.0 px measured 135.0 score=0.93 ok
+paramo 1x expected 360.0 px measured 360.0 score=0.94 ok
+paramo 1.2x expected 432.0 px measured 432.0 score=0.94 ok
+paramo 1.6x expected 576.0 px measured 576.0 score=0.94 ok
+paramo 2.102x expected 756.7 px measured 756.6 score=0.96 ok
+paramo 2.8x expected 1008.0 px measured 1007.8 score=0.93 ok
+paramo 3x expected 1080.0 px measured 1080.0 score=0.94 ok
+paramo 4x expected 1440.0 px measured 1440.0 score=0.96 ok
+paramo 5.32x expected 1915.2 px measured 1915.0 score=0.96 ok
+paramo 8x expected 2880.0 px measured 2879.8 score=0.92 ok
+paramo 10x expected 3600.0 px measured 3600.6 score=0.94 ok
+paramo 12x expected 4320.0 px measured 4319.7 score=0.95 ok
+paramo 14x expected 5040.0 px measured 5040.3 score=0.95 ok
+paramo 16x expected 5760.0 px measured 5757.3 score=0.93 ok
+paramo 8x expected 2880.0 px measured 2879.8 score=0.92 ok
+paramo 1x expected 360.0 px measured 360.0 score=0.94 ok
+total=105 match=105 hidden=0 wrong=0
+Jump radius OK: 540 cases, 800 then 1200, Karakin only 600, reverse and zoom
+Ruler OK: 45 map/zoom cases, 30+40 vs 50 m, cross-zoom 300+400 vs 500 m
+Geometry OK: 52597 checks
+Lobby route at 0.00s 909.336872212557,147.593351088243 -> 437.926198498025,946.940570203948
+Lobby clip: frames=101 located=78 HUD=78 raw=1 visible=0 sounds=0
+OK 6.8-14.75s, samples=478 recoveries=3 maximum zoom updates=3 pins at maximum=1 preserved route/target and 500/700 m. Ended after blank frames.
+OK 18-22.86s, samples=292 recoveries=1 maximum zoom updates=31 pins at maximum=1 preserved route/target and 500/700 m. Ended after blank frames.
+All requested checks passed.

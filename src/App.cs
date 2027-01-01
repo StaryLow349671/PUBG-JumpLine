@@ -10,10 +10,10 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Screen = System.Windows.Forms.Screen;
 
-[assembly: AssemblyTitle("航线尺 · JumpLine")]
+[assembly: AssemblyTitle("航线尺 · 提前跳实验版 02")]
 [assembly: AssemblyDescription("自动识别地图网格和航向的跳点计算工具")]
-[assembly: AssemblyProduct("JumpLine")]
-[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyProduct("JumpLine · 提前跳实验版")]
+[assembly: AssemblyVersion("1.3.1.2")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace JumpLine
@@ -78,7 +78,7 @@ namespace JumpLine
         private TextBlock Text(string name) { return Get<TextBlock>(name); }
         private RadioButton Option(string name) { return Get<RadioButton>(name); }
         internal MainPanel() : this(System.IO.Path.Combine(Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData),"JumpLine","keys.cfg"),false) {}
+            Environment.SpecialFolder.LocalApplicationData),"JumpLine","keys.cfg"),true) {}
         internal MainPanel(string settingsFile,bool isolated=false)
         {
             using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))
@@ -96,20 +96,26 @@ namespace JumpLine
             Practice = new Chart(new Flight { DynamicOptimal=true },true);
             Get<Grid>("PracticeHost").Children.Add(Practice);
             Practice.Updated=RefreshDemo;
-            Practice.DemoReset();
             var optBox=Get<CheckBox>("DynamicOpt");
-            State.DynamicOptimal=optBox.IsChecked==true;
+            var earlyBox=Get<CheckBox>("EarlyJump");
+            State.DynamicOptimal=Practice.Model.DynamicOptimal=optBox.IsChecked==true;
+            State.EarlyJump=Practice.Model.EarlyJump=earlyBox.IsChecked==true && State.DynamicOptimal;
+            Practice.DemoReset();
             RoutedEventHandler syncOpt=delegate
             {
                 bool on=optBox.IsChecked==true;
                 State.DynamicOptimal=on;
                 Practice.Model.DynamicOptimal=on;
+                earlyBox.IsEnabled=on;
+                State.EarlyJump=Practice.Model.EarlyJump=on && earlyBox.IsChecked==true;
                 State.Plane.Sync(State);
                 Practice.Refresh();
                 if(Layer.IsVisible) Layer.Canvas.Refresh();
             };
             optBox.Checked+=syncOpt;
             optBox.Unchecked+=syncOpt;
+            earlyBox.Checked+=syncOpt;
+            earlyBox.Unchecked+=syncOpt;
             Get<Button>("Restore").Click += delegate { Practice.DemoReset(); };
             Get<Button>("More").Click+=delegate { ShowPage("Details"); };
             Get<Button>("Back").Click+=delegate { ShowPage("Shortcuts"); };
@@ -136,7 +142,7 @@ namespace JumpLine
                 ShutdownPanel();
             };
         }
-        private bool planeWasVisible;
+        private bool planeWasVisible, barHidden;
         private double lastPaint;
         private void StepPlane()
         {
@@ -149,6 +155,12 @@ namespace JumpLine
             }
             double now=State.Plane.Clock();
             bool need=State.Plane.NeedsTracking(now);
+            if(!need || Layer.IsVisible) barHidden=false;
+            if(!Layer.IsVisible)
+            {
+                string error=Keys.CountdownControls(need);
+                if(error!=null) { Conflict(error); return; }
+            }
             var snap=State.Plane.Step(now,need);
             // Poll near the sound edges without redrawing the map at audio rate.
             bool urgent=need && snap.Locked && snap.SingleEta<=3.4 && snap.SingleEta>-.2;
@@ -166,7 +178,7 @@ namespace JumpLine
             }
             if(need) MiniWatch.Start(Layer.Area,GameWindow);
             else MiniWatch.Stop();
-            if(need && snap.Locked)
+            if(need && snap.Locked && !barHidden)
                 Bar.UpdateBar(Layer.Area,Layer.Canvas.Corner,snap);
             else Bar.Conceal();
         }
@@ -178,6 +190,7 @@ namespace JumpLine
             Text("ResultTitle").Foreground=color;
             Text("ResultTitle").Text=r.Caption+"   "+r.JumpText;
             Text("Nearest").Text=!r.ReachesCircle ? "未进入 "+r.Radius+" m 范围" :
+                r.Early!=null ? "垂距 "+r.Meters(r.MinMeters)+" · "+r.Early.ShortHint :
                 r.IsOptimal ? "垂距 "+r.Meters(r.MinMeters)+" · "+r.AngleDeg.ToString("0")+"° · 巡航 ~"+r.CruiseKmh+" km/h" :
                 "航线最近距离   "+r.Meters(r.MinMeters);
         }
@@ -202,6 +215,7 @@ namespace JumpLine
         }
         private void ScanGame()
         {
+            barHidden=false;
             Rooms.Stop();
             MiniWatch.Stop();
             Bar.Conceal();
@@ -289,7 +303,28 @@ namespace JumpLine
                     Keys.Release(true);
                     StepPlane();
                 }
+                else if((Bar.IsVisible || barHidden) && State.Plane.NeedsTracking(State.Plane.Clock()))
+                {
+                    // Hiding the strip is visual only. Clear cancels the cue and audio.
+                    barHidden=!barHidden;
+                    if(barHidden) Bar.Conceal();
+                    else { lastPaint=double.NegativeInfinity; StepPlane(); }
+                }
                 else ScanGame();
+            }
+            else if(!Layer.IsVisible && !Rooms.Running && State.Plane.HasTargets)
+            {
+                if(key==Hotkey.Clear)
+                {
+                    State.Take(Hotkey.Clear,new Point());
+                    StepPlane();
+                }
+                else if(key==Hotkey.MoveHud)
+                {
+                    Layer.Canvas.Corner=(Layer.Canvas.Corner+1)%4;
+                    lastPaint=double.NegativeInfinity;
+                    StepPlane();
+                }
             }
             else if (Layer.IsVisible)
             {

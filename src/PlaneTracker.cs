@@ -15,6 +15,7 @@ namespace JumpLine
     {
         internal int Radius;
         internal int CruiseKmh;
+        internal EarlyPlan Early;
         internal bool IsOptimal;
         internal double TargetS;
         internal double LastEta = double.NaN;
@@ -308,12 +309,9 @@ namespace JumpLine
                 version++;
                 if (f == null || f.View == null || f.Pending || !f.A.HasValue || !f.B.HasValue)
                 {
-                    if (f == null || f.View == null || !f.A.HasValue || !f.B.HasValue)
-                    {
-                        HasRoute = false;
-                        SingleCue = null;
-                        if (f == null || !f.Reacquiring) ClearTrackLocked();
-                    }
+                    HasRoute = false;
+                    SingleCue = null;
+                    ClearTrackLocked();
                     return;
                 }
                 Point am = f.Coordinates(f.A.Value);
@@ -326,7 +324,6 @@ namespace JumpLine
                 double now = Clock();
                 if (keepTrack && ((double.IsNaN(lastFit) && now - armedAt >= ArmLimit) ||
                     now - lastFit > CoastLimit || (samples.Count > 0 && now - LastObservedTime > CoastLimit))) keepTrack = false;
-                recovery.Clear();
                 if (!keepTrack)
                 {
                     SingleCue = null;
@@ -356,14 +353,8 @@ namespace JumpLine
                     Direction = u;
                 }
 
-                if (!f.Target.HasValue || f.Reacquiring)
-                {
-                    if (!f.Target.HasValue) { SingleCue = null; }
-                    return;
-                }
-
                 armedAt = now;
-                Result ans = f.Answer;
+                Result ans = f.SavedAnswer;
                 SingleCue = ans != null ? MakeCue(f, ans, SingleCue) : null;
             }
         }
@@ -378,6 +369,7 @@ namespace JumpLine
             {
                 Radius = r.Radius,
                 CruiseKmh = r.CruiseKmh,
+                Early = r.Early,
                 IsOptimal = r.IsOptimal,
                 TargetS = s,
                 Reachable = true,
@@ -684,6 +676,11 @@ namespace JumpLine
             internal string Source;
             internal bool HasSingle, SingleOptimal;
             internal int SingleRadius, SingleCruiseKmh;
+            internal EarlyPlan Early;
+            internal string JumpLabel
+            {
+                get { return Early!=null ? "提前跳 "+SingleRadius+"m" : SingleOptimal ? "推荐 "+SingleRadius+"m" : SingleRadius+"m 跳点"; }
+            }
             internal double SingleEta;
         }
 
@@ -733,6 +730,7 @@ namespace JumpLine
                     snap.SingleRadius = SingleCue.Radius;
                     snap.SingleOptimal = SingleCue.IsOptimal;
                     snap.SingleCruiseKmh = SingleCue.CruiseKmh;
+                    snap.Early = SingleCue.Early;
                     if (snap.Locked)
                     {
                         snap.SingleEta = Remaining(now);

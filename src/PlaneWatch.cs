@@ -109,7 +109,7 @@ namespace JumpLine
         private string CruiseHint
         {
             get { return Data != null && Data.SingleOptimal && Data.SingleCruiseKmh > 0
-                ? Result.CruiseHint(Data.SingleCruiseKmh) : ""; }
+                ? (Data.Early!=null ? Data.Early.Hint : Result.CruiseHint(Data.SingleCruiseKmh)) : ""; }
         }
         private static readonly Brush Bg = Ink.Color("#EA0E1A26"), Border = Ink.Color("#88698AA6"),
             Hot = Ink.Color("#FFE76B"), Passed = Ink.Color("#73899C"), Sub = Ink.Color("#B8CADB");
@@ -130,7 +130,7 @@ namespace JumpLine
             double x = 12, y = 7;
             if (!Data.Locked)
             {
-                string singleName = Data.SingleOptimal ? "推荐 " + Data.SingleRadius + "m" : Data.SingleRadius + "m 跳点";
+                string singleName = Data.JumpLabel;
                 string waitText = "✈ 等待飞机 · " + singleName + " 待倒计时";
                 Ink.Print(dc, waitText, x, y, Ink.Blue, 13, true);
             }
@@ -142,7 +142,7 @@ namespace JumpLine
                 double cx = x + tSpd.Width + 14;
                 if (Data.HasSingle)
                 {
-                    string lbl = Data.SingleOptimal ? "推荐 " + Data.SingleRadius + "m" : Data.SingleRadius + "m 跳点";
+                    string lbl = Data.JumpLabel;
                     DrawSegment(dc, cx, y, lbl, Data.SingleEta, Ink.Mint);
                 }
             }

@@ -228,12 +228,29 @@ namespace JumpLine
         private readonly List<int> held = new List<int>();
         internal KeyMap Bindings=KeyMap.Preset(false);
         internal ShortcutSet(IntPtr owner) { hwnd=owner; }
-        internal string Claim(bool wakeOnly=false,bool standby=false)
+        private static bool CountdownKey(int id)
+        {
+            return id==Hotkey.MoveHud || id==Hotkey.Clear;
+        }
+        // Only add the two controls during active minimap tracking.
+        internal string CountdownControls(bool enabled)
+        {
+            if(enabled) return Claim(false,true,true);
+            for(int i=held.Count-1;i>=0;i--)
+                if(CountdownKey(held[i]))
+                {
+                    Native.UnregisterHotKey(hwnd,held[i]);
+                    held.RemoveAt(i);
+                }
+            return null;
+        }
+        internal string Claim(bool wakeOnly=false,bool standby=false,bool countdown=false)
         {
             foreach (int id in Hotkey.All)
             {
                 if (wakeOnly && id!=Hotkey.Toggle) continue;
-                if (standby && id!=Hotkey.Toggle && id!=Hotkey.Scan && id!=Hotkey.Rooms) continue;
+                if (standby && id!=Hotkey.Toggle && id!=Hotkey.Scan && id!=Hotkey.Rooms &&
+                    !(countdown && CountdownKey(id))) continue;
                 if (held.Contains(id)) continue;
                 Chord chord=Bindings[id];
                 if (!Native.RegisterHotKey(hwnd,id,0x4000u|chord.Mods,chord.KeyCode))

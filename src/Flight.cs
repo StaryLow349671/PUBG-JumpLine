@@ -4,6 +4,77 @@ using System.Collections.Generic;
 
 namespace JumpLine
 {
+    // Offline split_v4 search, one row per 10 m. Blend only inside the
+    // experimental interval so disabling it restores the original curve.
+    internal sealed class EarlyPlan
+    {
+        internal readonly int Radius, DiveCs, DiveHeight;
+        internal readonly string Hint, ShortHint;
+        internal const int Cruise = 185;
+        internal readonly int Speed;
+        private EarlyPlan(int radius, int diveCs, int speed=Cruise)
+        {
+            Radius=radius;
+            Speed=speed;
+            DiveCs=diveCs;
+            if(diveCs==0)
+            {
+                // Blended distances have no calibrated dive duration.
+                ShortHint=Hint="过渡 · 约 "+Speed+" km/h · 末段压头";
+                return;
+            }
+            double t=diveCs/100.0;
+            // Integrate vertical acceleration from cruise until the estimated 245 m opening.
+            double altitude=245+65*t-(65-Cruise/3.6)*1.05*(1-Math.Exp(-t/1.05));
+            DiveHeight=(int)Math.Round(altitude/5)*5;
+            ShortHint="约 "+Cruise+" km/h · "+DiveHeight+" m 压头";
+            Hint="巡航约 "+Cruise+" km/h · 约 "+DiveHeight+" m 压头 · 俯冲 "+t.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+" s";
+        }
+
+        private static readonly EarlyPlan[] Rows = {
+            new EarlyPlan(1010,245), new EarlyPlan(1010,235), new EarlyPlan(1010,235), new EarlyPlan(1010,250),
+            new EarlyPlan(1015,230), new EarlyPlan(1015,220), new EarlyPlan(1015,235), new EarlyPlan(1015,235),
+            new EarlyPlan(1015,235), new EarlyPlan(1015,235), new EarlyPlan(1020,220), new EarlyPlan(1020,220),
+            new EarlyPlan(1020,220), new EarlyPlan(1020,220), new EarlyPlan(1025,205), new EarlyPlan(1025,205),
+            new EarlyPlan(1025,205), new EarlyPlan(1025,200), new EarlyPlan(1030,190), new EarlyPlan(1030,185),
+            new EarlyPlan(1030,185), new EarlyPlan(1030,185), new EarlyPlan(1030,185), new EarlyPlan(1035,170),
+            new EarlyPlan(1035,170), new EarlyPlan(1035,165)
+        };
+        internal static EarlyPlan Lookup(double d)
+        {
+            // Allow only floating point round-off at the endpoints and half steps.
+            if(!(d>=650-1e-7 && d<=900+1e-7)) return null;
+            return Rows[(int)Math.Floor((d-650+5+1e-7)/10)];
+        }
+
+        // Precompute once. Rotating or zooming the map must not allocate new hint strings.
+        private static readonly EarlyPlan[] Blends=BuildBlends();
+        private static EarlyPlan[] BuildBlends()
+        {
+            var table=new EarlyPlan[251];
+            for(int i=1;i<250;i++)
+            {
+                if(i>=50 && i<=200) continue;
+                bool low=i<50;
+                double t=(low ? i : 250-i)/50.0;
+                double weight=t*t*(3-2*t);
+                int edge=low ? 650 : 900;
+                int radius=Result.OptimalRadius(edge);
+                int speed=low ? Result.AirportCruiseKmh : Result.RecommendedCruiseKmh(radius);
+                int core=Lookup(low ? 700 : 850).Radius;
+                table[i]=new EarlyPlan((int)Math.Round(radius+(core-radius)*weight),0,
+                    (int)Math.Round(speed+(Cruise-speed)*weight));
+            }
+            return table;
+        }
+        internal static EarlyPlan Select(double d)
+        {
+            if(!(d>650 && d<900)) return null;
+            int index=(int)Math.Floor(d-650+.5+1e-7);
+            return index>=50 && index<=200 ? Lookup(d) : Blends[index];
+        }
+    }
+
     internal sealed class Result
     {
         internal const int DefaultRadius = 800, FallbackRadius = 1200;
@@ -12,14 +83,15 @@ namespace JumpLine
         private static readonly double[] OptD = { 0, 200, 400, 560, 650, 750, 800, 900, 1000, 1100, 1200 };
         private static readonly double[] OptR = { 825, 835, 855, 875, 890, 900, 900, 1000, 1115, 1200, 1200 };
         internal int Radius;
-        private const int AirportCruiseKmh = 198;
+        internal const int AirportCruiseKmh = 198;
         internal int CruiseKmh;
         internal bool IsOptimal;
+        internal EarlyPlan Early;
         internal Point Closest, Jump;
         internal double MinMeters, RadiusPixels;
         internal bool ReachesCircle;
         internal bool Tangent { get { return Math.Abs(MinMeters - Radius) <= Epsilon; } }
-        internal string Caption { get { return !ReachesCircle ? "最近点" : IsOptimal ? "推荐跳点" : Tangent ? "相切跳点" : "首次到达"; } }
+        internal string Caption { get { return !ReachesCircle ? "最近点" : Early!=null ? "提前跳" : IsOptimal ? "推荐跳点" : Tangent ? "相切跳点" : "首次到达"; } }
         internal string JumpText { get { return ReachesCircle ? Radius+" m" : Meters(MinMeters); } }
         internal double AngleDeg { get { return Radius <= 0 ? 0 : Math.Asin(Math.Min(1, MinMeters / Radius)) * 180.0 / Math.PI; } }
         // jump4/simulate.py, roof=12 m, turn=False. Integrating the fixed control
@@ -74,16 +146,18 @@ namespace JumpLine
         {
             return radius <= 905 ? 197 : radius <= 1040 ? 180 : 160;
         }
-        internal static Result ComputeOptimal(Point a, Point b, Point target, double pixelsPerMeter, int baseRadius = DefaultRadius)
+        internal static Result ComputeOptimal(Point a, Point b, Point target, double pixelsPerMeter, int baseRadius = DefaultRadius, bool earlyJump=false)
         {
             if (baseRadius != DefaultRadius)
                 return Compute(a, b, target, pixelsPerMeter, baseRadius, false);
             Result probe = Compute(a, b, target, pixelsPerMeter, FallbackRadius, false);
             if (!probe.ReachesCircle) return probe;
-            int optR = OptimalRadius(probe.MinMeters);
+            EarlyPlan plan=earlyJump ? EarlyPlan.Select(probe.MinMeters) : null;
+            int optR = plan!=null ? plan.Radius : OptimalRadius(probe.MinMeters);
             Result res = Compute(a, b, target, pixelsPerMeter, optR, false);
             res.IsOptimal = true;
-            res.CruiseKmh = AirportWeight(probe.MinMeters)>=1-1e-8 ? AirportCruiseKmh : RecommendedCruiseKmh(optR);
+            res.Early=plan;
+            res.CruiseKmh = plan!=null ? plan.Speed : AirportWeight(probe.MinMeters)>=1-1e-8 ? AirportCruiseKmh : RecommendedCruiseKmh(optR);
             return res;
         }
         internal string Meters(double value)
@@ -119,7 +193,7 @@ namespace JumpLine
     internal sealed class Flight
     {
         internal readonly PlaneTracker Plane=new PlaneTracker();
-        internal bool DynamicOptimal;
+        internal bool DynamicOptimal, EarlyJump;
         internal Point Coordinates(Point p)
         {
             if(View==null) return p;
@@ -225,12 +299,26 @@ namespace JumpLine
                     offset=result.Offset;
                     Follow(result.Position);
                     Error=null;
-                    if(!result.HasLine) return;
+                    if(!result.HasLine)
+                    {
+                        // A successful manual scan of cropped terrain can restart expired tracking.
+                        Plane.Sync(this);
+                        return;
+                    }
                     if(A.HasValue && B.HasValue)
                     {
                         if(SameLine(result))
                         {
-                            ConfirmDirection(result);
+                            // Collinear does not imply the same heading. A fresh explicit
+                            // direction wins, but a cropped line must not flip a known route.
+                            if(result.DirectionKnown && (Pending ||
+                                Vector.Multiply(B.Value-A.Value,result.End.Value-result.Start.Value)<0))
+                            {
+                                A=result.Start; B=result.End;
+                                Pending=false;
+                                Remember();
+                            }
+                            Plane.Sync(this);
                             return;
                         }
                     }
@@ -277,12 +365,15 @@ namespace JumpLine
         }
         internal bool Calibrated { get { return Scale>0; } }
         internal int BaseRadius { get { return View!=null && View.Map.Id=="karakin" ? 600 : Result.DefaultRadius; } }
-        internal Result Answer
+        // Conceal hides the map projection, but its last complete geometry remains
+        // valid for the countdown and for changes made while the map is hidden.
+        internal Result Answer { get { return Reacquiring ? null : SavedAnswer; } }
+        internal Result SavedAnswer
         {
             get
             {
-                if(Pending || Reacquiring || !Calibrated || !A.HasValue || !B.HasValue || !Target.HasValue) return null;
-                return DynamicOptimal ? Result.ComputeOptimal(A.Value,B.Value,Target.Value,Scale,BaseRadius)
+                if(Pending || !Calibrated || !A.HasValue || !B.HasValue || !Target.HasValue) return null;
+                return DynamicOptimal ? Result.ComputeOptimal(A.Value,B.Value,Target.Value,Scale,BaseRadius,EarlyJump)
                     : Result.Compute(A.Value,B.Value,Target.Value,Scale,BaseRadius);
             }
         }

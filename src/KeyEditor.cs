@@ -20,8 +20,9 @@ namespace JumpLine
 
         private void SetupEditor(string path,bool isolated)
         {
-            configFile=isolated ? path+".experiment" : path;
+            configFile=isolated && path!=null ? path+".early02" : path;
             if(File.Exists(configFile)) path=configFile;
+            else if(isolated && path!=null && File.Exists(path+".early01")) path+=".early01";
             string mode; bool failed;
             customKeys=KeyMap.Load(path,out mode,out failed);
             Option(mode).IsChecked=true;

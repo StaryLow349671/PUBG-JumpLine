@@ -296,6 +296,15 @@ namespace JumpLine
                 p.Home.Close();
                 p=new MainPanel(file);
                 Assert(p.Get<RadioButton>("Custom").IsChecked==true && p.Get<TextBlock>("Key6").Text=="F5","reload custom");
+                string baseline=File.ReadAllText(file);
+                KeyMap.Preset(true).Save(file+".early01","Control");
+                string previous=File.ReadAllText(file+".early01");
+                var isolated=new MainPanel(file,true);
+                Assert(isolated.Get<TextBlock>("Key6").Text=="Ctrl+F1","inherit previous experiment");
+                isolated.Get<RadioButton>("Plain").IsChecked=true;
+                isolated.Home.Close();
+                Assert(File.Exists(file+".early02") && File.ReadAllText(file)==baseline &&
+                    File.ReadAllText(file+".early01")==previous,"02 settings isolated");
                 Click(p,"EditKeys"); Click(p,"DefaultKeys"); Click(p,"CancelEdit");
                 Assert(p.Get<TextBlock>("Key6").Text=="F5","cancel default");
                 p.Get<RadioButton>("Control").IsChecked=true;
@@ -324,7 +333,11 @@ namespace JumpLine
                     !new Chord(0x10,0).Valid && new Chord(0x70,0).Valid,"reserved keys");
                 Console.WriteLine("Key profiles OK: save, reload, switch, swap, cancel, reset, invalid file, legacy route entries");
             }
-            finally { if(File.Exists(file)) File.Delete(file); }
+            finally
+            {
+                foreach(string suffix in new[]{"",".early01",".early02"})
+                    if(File.Exists(file+suffix)) File.Delete(file+suffix);
+            }
         }
         private static void HiddenKeys()
         {
@@ -472,6 +485,192 @@ namespace JumpLine
 
             Console.WriteLine("Plane tracker, dynamic optimal jump, single countdown and previews OK");
         }
+        private static void EarlyTests(MainPanel app)
+        {
+            CheckBox mode=app.Get<CheckBox>("EarlyJump"), dyn=app.Get<CheckBox>("DynamicOpt");
+            Assert(mode.IsChecked==true && app.State.EarlyJump && app.Practice.Model.Answer.Radius==1025,"early demo default");
+            mode.IsChecked=false;
+            Assert(!app.State.EarlyJump && app.Practice.Model.Answer.Radius==900,"1.3.1 comparison");
+            mode.IsChecked=true; dyn.IsChecked=false;
+            Assert(!mode.IsEnabled && !app.State.EarlyJump && !app.Practice.Model.Answer.IsOptimal,"fixed mode");
+            dyn.IsChecked=true;
+            Assert(mode.IsEnabled && app.State.EarlyJump && app.Practice.Model.Answer.Early!=null,"re-enable");
+            using(var output=new StreamWriter("early-curve.csv"))
+            {
+                output.WriteLine("d,radius,cs,kmh");
+                for(int d=650;d<=900;d+=10)
+                {
+                    var plan=EarlyPlan.Lookup(d);
+                    output.WriteLine(d+","+plan.Radius+","+plan.DiveCs+","+EarlyPlan.Cruise);
+                }
+            }
+            foreach(double scale in new[]{.135,.54,1.08})
+            foreach(int side in new[]{-1,1})
+            for(int i=0;i<=2600;i++)
+            {
+                double d=i*.5;
+                P a=new P(0,0),b=new P(2000*scale,0),target=new P(1500*scale,d*side*scale);
+                Result r=Result.ComputeOptimal(a,b,target,scale,800,true);
+                if(d>650 && d<900)
+                {
+                    if(d>=700 && d<=850)
+                        Assert(r.Early==EarlyPlan.Lookup(d) && r.IsOptimal && r.CruiseKmh==185 && r.Radius==r.Early.Radius,"active band");
+                    else
+                        Assert(r.IsOptimal && r.Radius>=885 && r.Radius<=1030 && r.CruiseKmh>=180 && r.CruiseKmh<=198,"transition band");
+                    Assert(Math.Abs(r.Jump.X/scale-(1500-Math.Sqrt(r.Radius*r.Radius-d*d)))<1e-6,"early entry");
+                }
+                else
+                {
+                    Result baseResult=Result.ComputeOptimal(a,b,target,scale);
+                    Assert(r.Early==null && r.Radius==baseResult.Radius && r.CruiseKmh==baseResult.CruiseKmh &&
+                        r.Jump==baseResult.Jump && r.ReachesCircle==baseResult.ReachesCircle,"out-of-band unchanged");
+                }
+            }
+            Assert(EarlyPlan.Lookup(649.999)==null && EarlyPlan.Lookup(900.001)==null,"no rounded band spill");
+            Assert(Result.ComputeOptimal(new P(),new P(1000,0),new P(1500,700),1,600,true).Early==null,"Karakin excluded");
+            var f=new Flight { DynamicOptimal=true,EarlyJump=true };
+            var tr=f.Plane; tr.SoundEnabled=false;
+            double now=0;tr.Clock=()=>now;
+            var marks=new System.Collections.Generic.List<string>();
+            tr.OnBeep=(radius,sec)=>marks.Add(radius+":"+sec);
+            var view=new Placement { Map=RoomMap.All[0],Side=1080 };
+            f.Use(new ScanResult {Position=view,Start=new P(135,540),End=new P(945,540),DirectionKnown=true});
+            f.Take(Hotkey.Landing,view.Pin(new P(.625,.6)));
+            double s=4000-Math.Sqrt(1025*1025-800*800);
+            Assert(f.Answer.Early!=null && Math.Abs(tr.SingleCue.TargetS-s)<1e-6,"ETA from early entry");
+            f.Follow(new Placement { Map=view.Map,Side=2160,X=-320,Y=-120 });
+            Assert(f.Answer.Radius==1025 && f.Answer.Early.DiveCs==205,"zoom stable");
+            f.Follow(view);
+            double arrival=(s-359.5)/140.5;
+            for(int i=1;i<=3;i++) tr.Observe(i,359.5+140.5*i,"小地图");
+            bool rendered=false;
+            for(now=3.1;now<arrival+.6;now+=.05)
+            {
+                if(now-tr.LastObservedTime>=.24) tr.Observe(now,359.5+140.5*now,"小地图");
+                var snap=tr.Step(now,true);
+                if(!rendered && arrival-now<4.2)
+                {
+                    Assert(snap.Locked && snap.SingleRadius==1025 && snap.SingleCruiseKmh==185 &&
+                        snap.Early==f.Answer.Early && Math.Abs(snap.SingleEta-(arrival-now))<.01,"early snapshot");
+                    var bar=new CountdownView {Data=snap};
+                    var size=bar.DesiredBarSize();
+                    Render(bar,(int)size.Width,(int)size.Height,"early-bar");
+                    var chart=new Chart(f,false) {SourceWidth=1080,SourceHeight=1080};
+                    Render(new Border{Child=chart,Background=Ink.Color("#2F4B56")},1000,650,"early-chart");
+                    rendered=true;
+                }
+            }
+            Assert(rendered && String.Join(",",marks)=="1025:3,1025:2,1025:1,1025:0","early sequence exactly once");
+            f.EarlyJump=false;tr.Sync(f);
+            Assert(tr.SingleCue.Early==null && tr.SingleCue.Radius==900,"cue returns to 1.3.1");
+            f.EarlyJump=true;tr.Sync(f);
+            f.Take(Hotkey.Clear,new P());
+            Assert(!tr.HasTargets,"clear drops early cue");
+            tr.Dispose();
+            Console.WriteLine("Early 02 OK: 15606 geometry checks, toggle, zoom, ETA 1025, cues 3/2/1/0 and clear");
+            TransitionTests();
+            RescanTests(app);
+        }
+
+        private static void TransitionTests()
+        {
+            Result prev=null;
+            using(var output=new StreamWriter("effective-curve.csv"))
+            {
+                output.WriteLine("d,radius,kmh");
+                for(int d=649;d<=901;d++)
+                {
+                    Result r=Result.ComputeOptimal(new P(),new P(2000,0),new P(1500,d),1,800,true);
+                    output.WriteLine(d+","+r.Radius+","+r.CruiseKmh);
+                    if(prev!=null)
+                    {
+                        Assert(Math.Abs(prev.Radius-r.Radius)<=5 && Math.Abs(prev.CruiseKmh-r.CruiseKmh)<=1,"jump or speed discontinuity "+d);
+                        Assert(Math.Abs(prev.Jump.X-r.Jump.X)<10,"timing discontinuity "+d);
+                    }
+                    if(d==675 || d==875)
+                        Assert(r.Early!=null && r.Early.Hint.Contains("过渡") && r.CruiseKmh==r.Early.Speed,"transition hint");
+                    prev=r;
+                }
+            }
+            Console.WriteLine("Effective curve OK: 649..901 m, 1 m steps, jump displacement <10 m per step");
+        }
+
+        private static void RescanTests(MainPanel app)
+        {
+            var f=app.State;
+            var tr=f.Plane;
+            var originalClock=tr.Clock;
+            double now=0;
+            tr.Clock=()=>now;
+            var view=new Placement { Map=RoomMap.All[0],Side=1080 };
+            var scan=new ScanResult { Position=view, Start=new P(135,540),End=new P(945,540),DirectionKnown=true };
+            var target=new P(675,648);
+            f.Use(scan);
+            f.Take(Hotkey.Landing,target);
+            f.Take(Hotkey.Measure,new P(540,540));
+            for(int i=0;i<=8;i++) { now=i*.25; tr.Observe(now,100+140*now,"小地图"); }
+            Assert(tr.Step(now,false).Locked,"setup live track");
+            app.Layer.Conceal();
+            app.Get<CheckBox>("EarlyJump").IsChecked=false;
+            var snap=tr.Step(now,false);
+            double standard=4000-Math.Sqrt(900*900-800*800);
+            Assert(f.Answer==null && snap.Locked && snap.SingleRadius==900 &&
+                Math.Abs(snap.SingleEta-((standard-100)/140-now))<.001,"hidden toggle updates deadline");
+            f.Rescan(scan);
+            Assert(f.Answer.Radius==900 && tr.SingleCue.Radius==900,"same route restores current mode");
+            app.Layer.Conceal();
+            app.Get<CheckBox>("DynamicOpt").IsChecked=false;
+            Assert(tr.SingleCue.Radius==800 && !tr.SingleCue.IsOptimal,"fixed mode updates while concealed");
+            app.Get<CheckBox>("DynamicOpt").IsChecked=true;
+            app.Get<CheckBox>("EarlyJump").IsChecked=true;
+            f.Rescan(new ScanResult { Position=view });
+            Assert(f.Answer.Radius==1025 && tr.SingleCue.Radius==1025,"cropped re-entry matches HUD");
+            PlaneTracker.ScanContext old,ctx;
+            Assert(tr.BeginScan(now,out old),"capture before expiry");
+            now=15;
+            Assert(!tr.NeedsTracking(now),"13s loss stops tracking");
+            f.Rescan(scan);
+            Assert(tr.BeginScan(now,out ctx) && !tr.Step(now,false).Locked &&
+                !tr.CommitScan(old,now,new PlaneObservation{S=100}),"F1 restarts search without stale data");
+            for(int i=0;i<=6;i++) { now=15+i*.25; tr.Observe(now,100+140*now,"小地图"); }
+            Assert(tr.Step(now,false).Locked,"F1 relock");
+            app.Layer.Conceal();
+            app.Get<CheckBox>("EarlyJump").IsChecked=false;
+            var played=new System.Collections.Generic.List<int>();
+            double arrival=double.NaN;
+            tr.OnBeep=(radius,mark)=> {
+                Assert(radius==900,"old model cue after switch");
+                played.Add(mark);
+                if(mark==0) arrival=now;
+            };
+            for(int i=0;i<=450;i++)
+            {
+                now=16.5+i*.02;
+                if(i%12==0) tr.Observe(now,100+140*now,"小地图");
+                if(i==50 || i==330 || i==422) f.Rescan(scan);
+                tr.Step(now,true);
+            }
+            Assert(String.Join(",",played)=="3,2,1,0" &&
+                Math.Abs(arrival+PlaneTracker.ArrivalLead-(standard-100)/140)<.021,"rescan preserves corrected cue timing");
+            tr.OnBeep=null;
+            app.Get<CheckBox>("EarlyJump").IsChecked=true;
+            Console.WriteLine("Hidden switch 1025 -> 900 m: rescan, cues 3/2/1/0 exactly once, timing within one 20 ms tick");
+            var reverse=new ScanResult { Position=view, Start=scan.End, End=scan.Start };
+            f.Rescan(reverse);
+            Assert(tr.Direction.X>0 && tr.Step(now,false).Locked,"unknown heading preserves lock");
+            reverse.DirectionKnown=true;
+            f.Rescan(reverse);
+            Assert(f.Answer.Jump.X>target.X && tr.Direction.X<0 && !tr.Step(now,false).Locked &&
+                f.Target==target && f.MeasureCount==1,"known reverse changes crossing and keeps marks");
+            now+=181;
+            Assert(!tr.NeedsTracking(now),"cold timeout");
+            f.Rescan(new ScanResult { Position=view });
+            Assert(tr.BeginScan(now,out ctx) && ctx.Direction.X<0,"cropped F1 rearm");
+            f.Reset();
+            tr.Clock=originalClock;
+            Console.WriteLine("Rescan OK: hidden mode/ETA, 13s loss, F1 relock, 181s expiry, stale frames, reverse heading");
+        }
+
         private static void PlaneVideoCheck(string framesRoot)
         {
             string seqDir=Path.Combine(framesRoot,"seq");
@@ -629,6 +828,9 @@ namespace JumpLine
             Save((FrameworkElement)app.Home.Content,"live");
             IntPtr h=new WindowInteropHelper(app.Home).Handle;
             ShortcutSet probe=new ShortcutSet(h);
+            // Check before this app claims any keys. Do not mask a leaked registration.
+            bool externalCtrlF1=!Native.RegisterHotKey(h,99,0x4002,0x70);
+            if(!externalCtrlF1) Native.UnregisterHotKey(h,99);
             string bad=probe.Claim();
             if(bad!=null)
             {
@@ -666,7 +868,8 @@ namespace JumpLine
                 int style=Native.GetWindowLong(view.Handle,Native.StyleIndex);
                 int needed=Native.Through|Native.NoActivate|Native.Tool|Native.Layered;
                 Assert((style&needed)==needed,"styles "+style.ToString("X"));
-                Assert(before==GetForegroundWindow(),"focus unchanged");
+                IntPtr after=GetForegroundWindow();
+                Assert(before==after,"focus unchanged (before="+before+", after="+after+", overlay="+view.Handle+", home="+h+")");
                 RectI bounds; GetWindowRect(view.Handle,out bounds);
                 Console.WriteLine("Overlay: "+(bounds.x1-bounds.x0)+"x"+(bounds.y1-bounds.y0)+" style="+style.ToString("X"));
                 Assert(bounds.x0==view.Area.Left && bounds.y0==view.Area.Top && bounds.x1==view.Area.Right && bounds.y1==view.Area.Bottom-1,"one pixel shell margin");
@@ -706,6 +909,53 @@ namespace JumpLine
                 Assert(!Native.RegisterHotKey(h,96,0x4000|wake.Mods,wake.KeyCode),"wake remains registered");
                 Assert(Native.RegisterHotKey(h,95,0x4000u|probe.Bindings[Hotkey.Scan].Mods,0x75),"F6 free when hidden");
                 Native.UnregisterHotKey(h,95);
+                // Drive the real window message path with a locked, silent test flight.
+                var plane=app.State.Plane;
+                var savedClock=plane.Clock;
+                // Match the UI clock epoch so its redraw throttle sees monotonic time.
+                double epoch=savedClock()+1.0, miniNow=epoch;
+                plane.Clock=()=>miniNow;
+                plane.SoundEnabled=false;
+                var miniMarks=new System.Collections.Generic.List<int>();
+                plane.OnBeep=(r,n)=>miniMarks.Add(n);
+                var miniRoute=new ScanResult{Position=baseView,Start=new P(160,400),End=new P(750,400),DirectionKnown=true};
+                app.State.Use(miniRoute);
+                app.State.Take(Hotkey.Landing,new P(700,400));
+                for(int i=0;i<=8;i++) { miniNow=epoch+i*.25; plane.Observe(miniNow,300+140*(miniNow-epoch),"小地图"); }
+                Until(()=>app.Bar.IsVisible,"live mini countdown");
+                int corner=view.Canvas.Corner;
+                foreach(int id in new[]{Hotkey.MoveHud,Hotkey.Clear})
+                {
+                    Chord k=probe.Bindings[id];
+                    Assert(!Native.RegisterHotKey(h,95,0x4000u|k.Mods,k.KeyCode),"mini control held "+id);
+                }
+                SendMessage(h,Native.WmHotkey,new IntPtr(Hotkey.MoveHud),IntPtr.Zero);
+                Assert(view.Canvas.Corner==(corner+1)%4 && app.Bar.IsVisible && !view.IsVisible,"move mini only");
+                SendMessage(h,Native.WmHotkey,new IntPtr(Hotkey.Toggle),IntPtr.Zero);
+                Assert(!app.Bar.IsVisible && app.MiniWatch.Running && calls==2,"F9 conceals only mini");
+                miniNow=epoch+2.25;
+                plane.Observe(miniNow,300+140*(miniNow-epoch),"小地图");
+                SendMessage(h,Native.WmHotkey,new IntPtr(Hotkey.Toggle),IntPtr.Zero);
+                Assert(app.Bar.IsVisible && calls==2,"F9 restores mini without rescan");
+                miniNow=epoch+3.05;
+                plane.Observe(miniNow,300+140*(miniNow-epoch),"小地图");
+                Until(()=>miniMarks.Contains(2),"countdown after toggle");
+                SendMessage(h,Native.WmHotkey,new IntPtr(Hotkey.Clear),IntPtr.Zero);
+                Assert(!app.Bar.IsVisible && !app.MiniWatch.Running && !plane.HasTargets && !app.State.Target.HasValue,"clear stops mini");
+                int count=miniMarks.Count;
+                miniNow=epoch+5.0;
+                plane.Step(miniNow,true);
+                Assert(miniMarks.Count==count,"no audio after clear");
+                foreach(int id in new[]{Hotkey.MoveHud,Hotkey.Clear})
+                {
+                    Chord k=probe.Bindings[id];
+                    Assert(Native.RegisterHotKey(h,95,0x4000u|k.Mods,k.KeyCode),"mini control released "+id);
+                    Native.UnregisterHotKey(h,95);
+                }
+                plane.Clock=savedClock; plane.OnBeep=null; plane.SoundEnabled=true;
+                app.State.Use(miniRoute);
+                app.State.Take(Hotkey.Landing,new P(500,400));
+                Console.WriteLine("Mini controls OK: real registration, move, hide/restore without rescan, clear stops audio and frees keys");
                 var scan=view.Capture;
                 // A closed map or a cropped map may have no readable endpoints.
                 view.Capture=delegate { return new ScanResult{Position=simulated}; };
@@ -819,7 +1069,14 @@ namespace JumpLine
                 Assert(probe.Claim()==null,"released all in editor");
                 probe.Release(false);
                 probe.Bindings=KeyMap.Preset(true);
-                Assert(probe.Claim()==null,"alternative keys");
+                string busyAlternative=probe.Claim();
+                if(externalCtrlF1 && busyAlternative=="Ctrl+F1")
+                {
+                    Console.WriteLine("Ctrl+F1 busy before startup and conflict reported. Testing alternate scan with Ctrl+Shift+F1.");
+                    probe.Bindings.Assign(Hotkey.Scan,new Chord(0x70,6));
+                    busyAlternative=probe.Claim();
+                }
+                Assert(busyAlternative==null,"alternative keys, busy: "+busyAlternative);
                 probe.Release(false);
                 Assert(Native.RegisterHotKey(h,96,0x4002,0x71),"claim Ctrl+F2 for conflict");
                 Assert(probe.Claim()=="Ctrl+F2","report conflicting key");
@@ -1265,7 +1522,7 @@ namespace JumpLine
                 else if(args.Length==0 || (args.Length==1 && args[0]=="--offline-model"))
                 {
                     MapScan.CheckRidgeTable();
-                    PlaneTests(); KeyTests(); ChartTests(); Preview(app);
+                    PlaneTests(); EarlyTests(app); KeyTests(); ChartTests(); Preview(app);
                     var localPanel=new MainPanel();
                     Console.WriteLine("Local scan/target/wake: "+localPanel.Get<TextBlock>("Key6").Text+"/"+
                         localPanel.Get<TextBlock>("Key7").Text+"/"+localPanel.Get<TextBlock>("Key9").Text);

@@ -114,7 +114,10 @@ namespace JumpLine
             Model.Scale = .128;
             Model.A = new Point(63, 218);
             Model.B = new Point(407, 77);
-            Model.Target = new Point(302, 207);
+            // Use the same 800 m example when toggling between early and standard.
+            Vector axis=Model.B.Value-Model.A.Value;
+            axis.Normalize();
+            Model.Target=Model.A.Value+222*axis+(800*Model.Scale)*new Vector(-axis.Y,axis.X);
             Refresh();
         }
         internal void Refresh()
@@ -333,7 +336,7 @@ namespace JumpLine
             }
             if (r != null)
             {
-                string kind = !r.ReachesCircle ? "最近点" : r.IsOptimal ? "推荐" : "跳点";
+                string kind = !r.ReachesCircle ? "最近点" : r.Early!=null ? "提前跳" : r.IsOptimal ? "推荐" : "跳点";
                 if (off)
                 {
                     Vector arrow = j-marker; arrow.Normalize();
@@ -444,7 +447,9 @@ namespace JumpLine
             }
             else
             {
-                if(r.ReachesCircle && r.IsOptimal)
+                if(r.Early!=null)
+                    status="提前跳 "+r.JumpText+" · 垂距 "+r.Meters(r.MinMeters)+" · "+r.Early.ShortHint+(outside ? " · 屏外" : "");
+                else if(r.ReachesCircle && r.IsOptimal)
                     status="推荐 "+r.JumpText+" · 垂距 "+r.Meters(r.MinMeters)+" · "+r.AngleDeg.ToString("0")+"° · ~"+r.CruiseKmh+"km/h"+(outside ? " · 屏外" : "");
                 else
                     status=(r.ReachesCircle ? "跳点 "+r.JumpText+"   ·   最近 "+r.Meters(r.MinMeters) :
@@ -458,7 +463,7 @@ namespace JumpLine
             {
                 string pText;
                 Brush pColor=Ink.Color("#00569F");
-                string singleName=planeSnap.SingleOptimal ? "推荐 "+planeSnap.SingleRadius+"m" : planeSnap.SingleRadius+"m 跳点";
+                string singleName=planeSnap.JumpLabel;
                 if(!planeSnap.Locked)
                     pText="✈ 等待飞机 · "+singleName+" 倒计时";
                 else
